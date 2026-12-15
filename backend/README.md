@@ -76,3 +76,23 @@ untuk menampilkannya di halaman amal usaha dan pilih program terkait.
 React membaca `GET /api/profil/` ketika halaman dimuat. Unduhan
 `/api/profil/unduh/` menghasilkan TXT dari profil dan prioritas terkini.
 Agenda peresmian merupakan arsip terpisah yang bisa diedit di panel pengurus.
+
+## Deployment backend di Render
+
+Setelah `render.yaml` tersedia di branch `main`, pilih **New → Blueprint**
+di Render dan hubungkan repository ini. Periksa bahwa hanya satu Web Service
+Python di Singapore yang akan dibuat. Blueprint menggunakan direktori
+`backend`, menjalankan `collectstatic` saat build dan migrasi sebelum Gunicorn
+dimulai. Periksa migrasi baru sebelum deployment ke production.
+
+Masukkan enam nilai dari `.env.local` melalui formulir rahasia Render.
+Gunakan `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `AWS_REGION`,
+`AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, dan `AWS_SECRET_ACCESS_KEY`.
+Render membuat `DJANGO_SECRET_KEY` dan menyediakan `RENDER_EXTERNAL_HOSTNAME`.
+Tambahkan domain API kustom ke `DJANGO_ALLOWED_HOSTS` jika digunakan.
+
+Cek `/healthz/` untuk proses web, `/api/profil/` untuk koneksi database
+dan `/admin/login/` untuk tampilan admin. Origin frontend yang diizinkan
+adalah `https://prmlangenharjo.fyd.web.id`. Jika frontend tidak memiliki
+proxy untuk `/api`, atur `VITE_API_URL` ke URL HTTPS aktual backend dengan
+akhiran `/api` di hosting frontend, lalu build ulang frontend.

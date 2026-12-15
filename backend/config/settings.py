@@ -32,6 +32,12 @@ load_dotenv(BASE_DIR / '.env', interpolate=False)
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'local-development-only')
 DEBUG = os.getenv('DJANGO_DEBUG', '0' if os.getenv('DATABASE_URL') else '1') == '1'
 ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+if os.getenv('RENDER') == 'true':
+    if hostname := os.getenv('RENDER_EXTERNAL_HOSTNAME'):
+        ALLOWED_HOSTS.append(hostname)
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 if not SECRET_KEY or (not DEBUG and SECRET_KEY == 'local-development-only'):
     raise ImproperlyConfigured('Set DJANGO_SECRET_KEY in backend/.env')
 
@@ -53,6 +59,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -117,7 +124,7 @@ if os.getenv('AWS_ENDPOINT_URL_S3'):
                 'default_acl': None,
             },
         },
-        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+        'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
     }
 elif not DEBUG:
     raise ImproperlyConfigured('Missing AWS_ENDPOINT_URL_S3')
@@ -161,7 +168,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
 # Email
