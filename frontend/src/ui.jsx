@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
-import { organization } from './content'
+import { useProfile } from './profile'
 
 const icons = {
   arrow: 'M4 12h16m-6-6 6 6-6 6',
@@ -80,6 +80,7 @@ export function Action({ to, href, children, variant = 'primary', icon, classNam
 }
 
 export function PageMeta({ title, description }) {
+  const { organization } = useProfile()
   return (
     <>
       <title>{`${title} · ${organization.shortName}`}</title>
@@ -145,6 +146,7 @@ export function Empty({ icon = 'news', title, children }) {
 }
 
 export function Brand({ admin = false }) {
+  const { organization } = useProfile()
   return (
     <Link to={admin ? '/kelola' : '/'} className="inline-flex items-center gap-2.5 text-white">
       <img
@@ -235,6 +237,7 @@ function Header() {
 }
 
 function Footer() {
+  const { organization, links } = useProfile()
   return (
     <footer className="identity text-white">
       <div className="shell">
@@ -242,7 +245,7 @@ function Footer() {
           <div>
             <Brand />
             <p className="mt-4 max-w-56 text-white/90">
-              Informasi persyarikatan, kegiatan dan pelayanan masyarakat di Desa Langenharjo.
+              Informasi persyarikatan, kegiatan dan pelayanan masyarakat di Desa {organization.village}.
             </p>
           </div>
           <div className="grid content-start gap-2">
@@ -262,9 +265,11 @@ function Footer() {
           </div>
           <div className="grid content-start gap-2">
             <h2 className="mb-1 text-sm">Tautan Persyarikatan</h2>
-            <a href="https://muhammadiyah.or.id/" className="hover:underline">
-              Muhammadiyah ↗
-            </a>
+            {links.map((link) => (
+              <a key={link.id} href={link.url} className="hover:underline">
+                {link.name} ↗
+              </a>
+            ))}
             <Link className="hover:underline" to="/kelola">
               Panel pengurus ↗
             </Link>

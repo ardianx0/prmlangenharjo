@@ -1,14 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import {
-  foundingEvent,
-  leadership,
-  organization,
-  priorities,
-  profileDownload,
-  recurring,
-  services,
-} from './content'
+import { useProfile } from './profile'
+import logoPrm from './assets/logoprm.jpeg'
 import { Action, Empty, Field, Icon, IconTile, PageHeading, PageMeta, SectionTitle } from './ui'
 import { formatDate, todayDate } from './dates'
 
@@ -16,6 +9,7 @@ const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
 const pageBody = 'section-space bg-paper'
 
 function LeaderCard({ leader, primary = false }) {
+  const { organization } = useProfile()
   return (
     <article
       className={`flex min-w-0 items-start gap-4 rounded-xl border border-line p-5 sm:p-6 ${primary ? 'bg-chip' : 'bg-white'}`}
@@ -115,46 +109,49 @@ function EventCard({ event }) {
   )
 }
 
-const explore = [
-  {
-    to: '/profil',
-    icon: 'building',
-    label: 'Profil organisasi',
-    title: 'Mengenal Persyarikatan',
-    description: 'Tentang, sejarah, serta visi dan misi PRM Langenharjo.',
-    link: 'Baca profil',
-  },
-  {
-    to: '/pimpinan',
-    icon: 'people',
-    label: 'Struktur organisasi',
-    title: 'Amanah Kepemimpinan',
-    description: 'Susunan pengurus, majelis, dan lembaga pada periode Muktamar ke-48.',
-    link: 'Lihat struktur',
-  },
-  {
-    to: '/layanan',
-    icon: 'branches',
-    label: 'Program kerja',
-    title: 'Dekat dengan Warga',
-    description: 'Program dakwah, pengkaderan, ekonomi, dan pelayanan sosial.',
-    link: 'Jelajahi program',
-  },
-  {
-    to: '/amal-usaha',
-    icon: 'building',
-    label: 'Amal usaha',
-    title: 'Pengabdian untuk Umat',
-    description: 'Prioritas pengembangan amal usaha di bidang pendidikan dan dakwah.',
-    link: 'Lihat amal usaha',
-  },
-]
+function exploreLinks(organization, services, focus) {
+  return [
+    {
+      to: '/profil',
+      icon: 'building',
+      label: 'Profil organisasi',
+      title: 'Mengenal Persyarikatan',
+      description: `Tentang, sejarah, serta visi dan misi ${organization.shortName}.`,
+      link: 'Baca profil',
+    },
+    {
+      to: '/pimpinan',
+      icon: 'people',
+      label: 'Struktur organisasi',
+      title: 'Amanah Kepemimpinan',
+      description: `Susunan pengurus, majelis, dan lembaga pada periode ${organization.period}.`,
+      link: 'Lihat struktur',
+    },
+    {
+      to: '/layanan',
+      icon: 'branches',
+      label: 'Program kerja',
+      title: 'Dekat dengan Warga',
+      description: `Jelajahi ${services.length} program kerja ${organization.shortName}.`,
+      link: 'Jelajahi program',
+    },
+    {
+      to: '/amal-usaha',
+      icon: 'building',
+      label: 'Amal usaha',
+      title: 'Pengabdian untuk Umat',
+      description: focus.map((item) => item.title).join(', ') || 'Informasi unit amal usaha.',
+      link: 'Lihat amal usaha',
+    },
+  ]
+}
 
 export function Home({ news, events, documents }) {
+  const { organization, leadership, services, focus } = useProfile()
   const metrics = [
     [services.filter(({ group }) => group === 'Majelis').length, 'Majelis', 'Bidang kerja persyarikatan'],
     [services.filter(({ group }) => group === 'Lembaga').length, 'Lembaga', 'Pelayanan dan pemberdayaan'],
-    [organization.founded.slice(0, 4), 'Tahun peresmian', '20 November 2024'],
+    [organization.founded.slice(0, 4), 'Tahun peresmian', formatDate(organization.founded)],
     [news.length, 'Berita terbit', 'Kabar kegiatan persyarikatan'],
   ]
   const nextEvents = events
@@ -165,21 +162,20 @@ export function Home({ news, events, documents }) {
     <>
       <PageMeta
         title="Beranda"
-        description="Profil, program kerja, berita, dan agenda Pimpinan Ranting Muhammadiyah Langenharjo, Grogol, Sukoharjo."
+        description={`Profil, program kerja, berita, dan agenda ${organization.name}, ${organization.location}.`}
       />
       <section className="bg-paper">
         <div className="shell section-space grid items-center gap-8 lg:grid-cols-[1.2fr_1fr] lg:gap-14 xl:gap-[72px]">
           <div>
             <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#e1e8fd] px-3 py-1.5 text-[10px] font-bold tracking-wider text-navy uppercase sm:mb-6">
-              <span className="size-2 shrink-0 rounded-full bg-green" /> Portal persyarikatan · Sukoharjo
+              <span className="size-2 shrink-0 rounded-full bg-green" /> Portal persyarikatan · {organization.regency}
             </div>
             <h1 className="max-w-xl text-[2rem] leading-[1.13] font-extrabold tracking-[-0.045em] sm:text-[2.75rem] xl:text-[3.15rem]">
-              Dari Langenharjo,{' '}
-              <em className="identity-text not-italic">Bergerak Menuju Masyarakat Berkemajuan</em>
+              Dari {organization.village},{' '}
+              <em className="identity-text not-italic">{organization.tagline}</em>
             </h1>
             <p className="mt-5 max-w-[35rem] text-sm leading-[1.85] text-muted">
-              Mengenal lebih dekat Muhammadiyah di Desa Langenharjo. Temukan profil persyarikatan, program
-              kerja, dan kegiatan pengabdian untuk masyarakat.
+              {organization.introduction}
             </p>
             <div className="mt-6 flex flex-wrap gap-2.5 sm:gap-3">
               <Action to="/profil" icon="arrow">
@@ -201,20 +197,19 @@ export function Home({ news, events, documents }) {
             </div>
           </div>
           <div className="grid gap-4">
-            <figure className="hero-emblem relative grid h-[218px] place-items-center overflow-hidden rounded-2xl border border-line shadow-card sm:h-[290px]">
+            <figure className="grid content-center gap-3 overflow-hidden rounded-2xl border border-line bg-linear-to-b from-white from-35% to-[#eaf1fc] py-6 text-center shadow-card sm:gap-4 sm:py-8">
               <img
-                src="/muhammadiyah.svg"
-                alt="Lambang Muhammadiyah"
-                width="144"
-                height="144"
+                src={logoPrm}
+                alt={`Logo ${organization.shortName}`}
+                width="1254"
+                height="1254"
                 fetchPriority="high"
-                className="-mt-12 size-24 rounded-full bg-white p-3 shadow-card sm:size-36 sm:p-4"
+                className="block aspect-[3] w-full object-cover object-[50%_51%] mix-blend-multiply"
               />
-              <figcaption className="absolute inset-x-0 bottom-0 grid gap-1 bg-linear-to-t from-[#001a51] via-[#0e2e75]/95 to-[#0e2e75]/0 px-5 pt-12 pb-4 text-white sm:pb-5">
-                <span className="text-[10px] font-semibold tracking-wider text-white/90 uppercase">
-                  Pimpinan Ranting Muhammadiyah
+              <figcaption className="px-3">
+                <span className="flex items-center justify-center gap-3 text-xs font-extrabold tracking-[0.16em] text-green uppercase before:h-px before:w-8 before:bg-green/40 after:h-px after:w-8 after:bg-green/40 sm:text-sm">
+                  {organization.shortName}
                 </span>
-                <strong className="text-base sm:text-lg">Desa Langenharjo, Grogol</strong>
               </figcaption>
             </figure>
             <dl className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
@@ -239,15 +234,15 @@ export function Home({ news, events, documents }) {
         <div className="shell">
           <SectionTitle
             eyebrow="Sekilas profil persyarikatan"
-            title="Mengenal gerak Muhammadiyah Langenharjo."
-            description="Kenali organisasi dan bidang pengabdiannya di Desa Langenharjo."
+            title={`Mengenal gerak Muhammadiyah ${organization.village}.`}
+            description={`Kenali organisasi dan bidang pengabdiannya di Desa ${organization.village}.`}
           >
             <Action to="/profil" variant="soft" icon="arrow">
               Profil organisasi
             </Action>
           </SectionTitle>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {explore.map((item, i) => (
+            {exploreLinks(organization, services, focus).map((item, i) => (
               <Link
                 to={item.to}
                 key={item.to}
@@ -275,20 +270,20 @@ export function Home({ news, events, documents }) {
           </Action>
         </SectionTitle>
         <div className="grid gap-4 sm:grid-cols-2">
-          {[leadership[0], leadership[1], leadership[3], leadership[5]].map((leader, i) => (
-            <LeaderCard key={leader.role} leader={leader} primary={i === 0} />
+          {leadership.filter((leader) => leader.featured).map((leader) => (
+            <LeaderCard key={leader.id} leader={leader} primary={leader.section === 'chair'} />
           ))}
         </div>
       </section>
       <section className="section-space bg-tint">
         <div className="shell">
-          <SectionTitle eyebrow="Pengabdian di tengah masyarakat" title="Program kerja PRM Langenharjo">
+          <SectionTitle eyebrow="Pengabdian di tengah masyarakat" title={`Program kerja ${organization.shortName}`}>
             <Action to="/layanan" variant="soft" icon="arrow">
               Semua program
             </Action>
           </SectionTitle>
           <div className={grid}>
-            {[services[1], services[2], services[7]].map((service) => (
+            {services.filter((service) => service.featured).map((service) => (
               <ProgramCard key={service.slug} service={service} />
             ))}
           </div>
@@ -296,7 +291,7 @@ export function Home({ news, events, documents }) {
       </section>
       <section className="section-space bg-paper">
         <div className="shell">
-          <SectionTitle eyebrow="Warta persyarikatan" title="Warta PRM Langenharjo dan agenda kegiatan">
+          <SectionTitle eyebrow="Warta persyarikatan" title={`Warta ${organization.shortName} dan agenda kegiatan`}>
             <Action to="/berita" variant="soft" icon="arrow">
               Semua berita
             </Action>
@@ -344,7 +339,7 @@ export function Home({ news, events, documents }) {
             <p className="eyebrow mb-2">Pusat dokumen dan informasi</p>
             <h2 className="text-2xl leading-tight sm:text-3xl">Dokumen publik dan layanan kontak</h2>
             <p className="mt-3 text-sm text-muted">
-              Unduh ringkasan profil atau lihat informasi sekretariat PRM Langenharjo.
+              Unduh ringkasan profil atau lihat informasi sekretariat {organization.shortName}.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Action to="/unduhan" icon="download">
@@ -358,7 +353,7 @@ export function Home({ news, events, documents }) {
           <div className="panel flex items-center gap-4 p-5">
             <IconTile name="download" />
             <div>
-              <strong className="block text-3xl text-navy">{documents.length + 1}</strong>
+              <strong className="block text-3xl text-navy">{documents.length}</strong>
               <p className="text-xs font-semibold text-muted">Dokumen tersedia</p>
             </div>
           </div>
@@ -369,12 +364,13 @@ export function Home({ news, events, documents }) {
 }
 
 export function Profile() {
+  const { organization, leadership } = useProfile()
   return (
     <>
       <PageHeading
         title="Profil Organisasi"
         eyebrow="Mengenal persyarikatan"
-        description="Sejarah, visi dan misi, serta kepengurusan Muhammadiyah di Desa Langenharjo."
+        description={`Sejarah, visi dan misi, serta kepengurusan Muhammadiyah di Desa ${organization.village}.`}
       />
       <section className="shell section-space grid items-start gap-7 lg:grid-cols-[230px_1fr] lg:gap-12">
         <nav
@@ -417,7 +413,7 @@ export function Profile() {
             <h2>Susunan pengurus</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {leadership.map((leader) => (
-                <LeaderCard key={leader.name} leader={leader} primary={leader.role === 'Ketua'} />
+                <LeaderCard key={leader.id} leader={leader} primary={leader.section === 'chair'} />
               ))}
             </div>
             <Action to="/pimpinan" variant="soft" icon="branches" className="mt-4">
@@ -431,35 +427,38 @@ export function Profile() {
 }
 
 export function Leaders() {
+  const { organization, leadership, services } = useProfile()
   return (
     <>
       <PageHeading
         title="Struktur Organisasi"
         eyebrow="Kepengurusan"
-        description="Susunan pimpinan, majelis, dan lembaga PRM Langenharjo pada periode Muktamar ke-48."
+        description={`Susunan pimpinan, majelis, dan lembaga ${organization.shortName} pada periode ${organization.period}.`}
       />
       <section className={pageBody}>
         <div className="shell">
           <div className="panel grid justify-items-center p-4 sm:p-8">
             <div className="w-full max-w-lg">
-              <LeaderCard leader={leadership[0]} primary />
+              {leadership.filter((leader) => leader.section === 'chair').map((leader) => (
+                <LeaderCard key={leader.id} leader={leader} primary />
+              ))}
             </div>
             <div className="h-6 w-px bg-slate-300" aria-hidden="true" />
             <div className="grid w-full max-w-4xl gap-3 sm:grid-cols-2">
-              {leadership.slice(1, 3).map((leader) => (
-                <LeaderCard key={leader.name} leader={leader} />
+              {leadership.filter((leader) => leader.section === 'deputy').map((leader) => (
+                <LeaderCard key={leader.id} leader={leader} />
               ))}
             </div>
             <div className="h-6 w-px bg-slate-300" aria-hidden="true" />
             <div className="grid w-full max-w-4xl gap-3 sm:grid-cols-2">
               {[
-                ['Kesekretariatan', 3],
-                ['Kebendaharaan', 5],
-              ].map(([label, start]) => (
+                ['Kesekretariatan', 'secretariat'],
+                ['Kebendaharaan', 'treasury'],
+              ].map(([label, section]) => (
                 <section key={label} className="grid content-start gap-2 rounded-lg bg-tint p-3">
                   <h2 className="mb-1 text-center text-sm text-navy">{label}</h2>
-                  {leadership.slice(start, start + 2).map((leader) => (
-                    <LeaderCard key={leader.name} leader={leader} />
+                  {leadership.filter((leader) => leader.section === section).map((leader) => (
+                    <LeaderCard key={leader.id} leader={leader} />
                   ))}
                 </section>
               ))}
@@ -467,8 +466,8 @@ export function Leaders() {
           </div>
           <h2 className="mt-10 mb-4 text-2xl">Penasihat</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            {leadership.slice(7).map((leader) => (
-              <LeaderCard key={leader.name} leader={leader} />
+            {leadership.filter((leader) => leader.section === 'advisor').map((leader) => (
+              <LeaderCard key={leader.id} leader={leader} />
             ))}
           </div>
           <h2 className="mt-10 mb-4 text-2xl">Majelis dan lembaga</h2>
@@ -505,12 +504,13 @@ export function Leaders() {
 }
 
 export function Branch() {
+  const { organization } = useProfile()
   return (
     <>
       <PageHeading
         title="Ranting Muhammadiyah"
         eyebrow="Basis persyarikatan"
-        description="Informasi ranting dan sekretariat Muhammadiyah di Desa Langenharjo."
+        description={`Informasi ranting dan sekretariat Muhammadiyah di Desa ${organization.village}.`}
       />
       <section className={pageBody}>
         <div className="shell">
@@ -548,6 +548,7 @@ export function Branch() {
 }
 
 export function Programs() {
+  const { organization, services, priorities } = useProfile()
   const [params, setParams] = useSearchParams()
   const group = params.get('bidang')
   const filtered = services.filter(
@@ -558,7 +559,7 @@ export function Programs() {
       <PageHeading
         title="Program Kerja"
         eyebrow="Layanan dan pengabdian"
-        description="Program kerja majelis dan lembaga PRM Langenharjo, dari dakwah dan pengkaderan hingga pelayanan sosial."
+        description={`Program kerja majelis dan lembaga ${organization.shortName}.`}
       />
       <section className={pageBody}>
         <div className="shell">
@@ -601,6 +602,7 @@ export function Programs() {
 }
 
 export function ProgramDetail() {
+  const { services } = useProfile()
   const { slug } = useParams()
   const service = services.find((item) => item.slug === slug)
   if (!service) return <NotFound />
@@ -650,26 +652,38 @@ export function ProgramDetail() {
 }
 
 export function Enterprises() {
+  const { organization, focus, enterprises } = useProfile()
   return (
     <>
       <PageHeading
         title="Amal Usaha"
         eyebrow="Pengabdian di tengah masyarakat"
-        description="Pengembangan amal usaha Muhammadiyah di lingkungan PRM Langenharjo."
+        description={`Pengembangan amal usaha Muhammadiyah di lingkungan ${organization.shortName}.`}
       />
       <section className={pageBody}>
         <div className="shell grid items-start gap-5 lg:grid-cols-[1.25fr_1fr]">
-          <article className="panel p-5 sm:p-7">
-            <IconTile name="building" green />
-            <h2 className="mt-4 text-xl">Pendidikan dan dakwah</h2>
-            <p className="mt-2 text-muted">{priorities[2]}</p>
-            <Action to="/layanan/ekonomi-dan-pemberdayaan" variant="soft" icon="arrow" className="mt-5">
-              Lihat program pengembangan
-            </Action>
-          </article>
-          <Empty icon="building" title="Daftar unit amal usaha belum tersedia">
-            Informasi unit akan ditampilkan setelah terdata.
-          </Empty>
+          {focus.map((item) => (
+            <article key={item.title} className="panel p-5 sm:p-7">
+              <IconTile name="building" green />
+              <h2 className="mt-4 text-xl">{item.title}</h2>
+              <p className="mt-2 text-muted">{item.description}</p>
+              {item.slug && (
+                <Action to={`/layanan/${item.slug}`} variant="soft" icon="arrow" className="mt-5">
+                  Lihat program pengembangan
+                </Action>
+              )}
+            </article>
+          ))}
+          {enterprises.length ? enterprises.map((unit) => (
+            <article key={unit.id} className="panel p-5 sm:p-7">
+              <h2 className="text-xl">{unit.name}</h2>
+              <p className="mt-2 text-muted">{unit.description}</p>
+            </article>
+          )) : (
+            <Empty icon="building" title="Daftar unit amal usaha belum tersedia">
+              Informasi unit akan ditampilkan setelah terdata.
+            </Empty>
+          )}
         </div>
       </section>
     </>
@@ -679,6 +693,7 @@ export function Enterprises() {
 const pageSize = 6
 
 export function News({ news }) {
+  const { organization } = useProfile()
   const [params, setParams] = useSearchParams()
   const term = params.get('q') || ''
   const newsFiltered = news.filter((item) =>
@@ -702,7 +717,7 @@ export function News({ news }) {
       <PageHeading
         title="Berita"
         eyebrow="Warta persyarikatan"
-        description="Kabar kegiatan dan pengabdian PRM Langenharjo."
+        description={`Kabar kegiatan dan pengabdian ${organization.shortName}.`}
       />
       <section className={pageBody}>
         <div className="shell">
@@ -820,11 +835,12 @@ export function NewsDetail({ news }) {
 }
 
 export function Agenda({ events }) {
+  const { organization, recurring } = useProfile()
   const today = todayDate()
   const upcoming = events
     .filter((event) => event.date >= today)
     .toSorted((a, b) => a.date.localeCompare(b.date))
-  const past = [foundingEvent, ...events.filter((event) => event.date < today)].sort((a, b) =>
+  const past = events.filter((event) => event.date < today).sort((a, b) =>
     b.date.localeCompare(a.date),
   )
   return (
@@ -832,7 +848,7 @@ export function Agenda({ events }) {
       <PageHeading
         title="Agenda Kegiatan"
         eyebrow="Kegiatan persyarikatan"
-        description="Lihat agenda mendatang, jadwal rutin, dan kegiatan PRM Langenharjo yang telah terlaksana."
+        description={`Lihat agenda mendatang, jadwal rutin, dan kegiatan ${organization.shortName} yang telah terlaksana.`}
       />
       <section className={pageBody}>
         <div className="shell grid gap-10">
@@ -852,7 +868,7 @@ export function Agenda({ events }) {
             <SectionTitle title="Jadwal rutin" />
             <div className="grid gap-3 sm:grid-cols-2">
               {recurring.map((item) => (
-                <article className="panel flex items-start gap-3 p-4 sm:p-5" key={item.title}>
+                <article className="panel flex items-start gap-3 p-4 sm:p-5" key={item.id}>
                   <IconTile name="calendar" green />
                   <div>
                     <h3 className="text-base">{item.title}</h3>
@@ -889,7 +905,7 @@ export function Documents({ documents }) {
       />
       <section className={pageBody}>
         <div className="shell grid gap-3">
-          {[profileDownload, ...documents].map((doc) => (
+          {documents.map((doc) => (
             <article
               className="panel flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6"
               key={doc.id}
@@ -913,9 +929,10 @@ export function Documents({ documents }) {
 }
 
 export function Contact({ addMessage }) {
+  const { organization } = useProfile()
   const [errors, setErrors] = useState({})
   const [feedback, setFeedback] = useState('')
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     const form = event.currentTarget
     const values = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]))
@@ -932,12 +949,12 @@ export function Contact({ addMessage }) {
       return
     }
     try {
-      addMessage({ ...values, id: crypto.randomUUID(), date: todayDate(), read: false })
+      await addMessage(values)
       form.reset()
-      setFeedback('Pesan tersimpan di kotak masuk demo pada peramban ini.')
+      setFeedback('Pesan terkirim ke pengurus.')
     } catch {
       setErrors({
-        storage: 'Pesan belum tersimpan. Ruang penyimpanan peramban mungkin penuh atau tidak tersedia.',
+        storage: 'Pesan belum tersimpan. Periksa koneksi server.',
       })
     }
   }
@@ -946,7 +963,7 @@ export function Contact({ addMessage }) {
       <PageHeading
         title="Kontak"
         eyebrow="Hubungi kami"
-        description="Informasi sekretariat dan formulir kontak PRM Langenharjo."
+        description={`Informasi sekretariat dan formulir kontak ${organization.shortName}.`}
       />
       <section className="shell section-space">
         <div className="grid items-start gap-5 rounded-xl bg-tint p-3 min-[480px]:p-5 lg:grid-cols-[1.25fr_1fr] lg:p-8">
@@ -954,7 +971,7 @@ export function Contact({ addMessage }) {
             <div>
               <h2 className="text-xl">Kirim pesan</h2>
               <p className="mt-1 text-xs text-muted">
-                Formulir demo menyimpan pesan pada peramban ini. Gunakan data contoh.
+                Pesan akan diteruskan kepada pengurus.
               </p>
             </div>
             {feedback && (
@@ -987,15 +1004,17 @@ export function Contact({ addMessage }) {
             <Field name="subject" label="Subjek" required maxLength={120} error={errors.subject} />
             <Field name="body" label="Pesan" multiline required maxLength={1500} error={errors.body} />
             <Action type="submit" className="justify-self-start" icon="mail">
-              Kirim pesan demo
+              Kirim pesan
             </Action>
           </form>
           <aside className="panel p-4 sm:p-6">
             <IconTile name="location" green />
-            <h2 className="mt-3 text-xl">Sekretariat PRM Langenharjo</h2>
+            <h2 className="mt-3 text-xl">Sekretariat {organization.shortName}</h2>
             <address className="mt-3 text-sm text-muted not-italic">{organization.address}</address>
+            {organization.phone && <p>{organization.phone}</p>}
+            {organization.email && <p>{organization.email}</p>}
             <div className="mt-5 rounded-lg bg-tint p-3 text-xs text-muted">
-              <strong className="block text-ink">Jam layanan</strong>Informasi jam layanan belum tersedia.
+              <strong className="block text-ink">Jam layanan</strong>{organization.hours || 'Informasi jam layanan belum tersedia.'}
             </div>
           </aside>
         </div>

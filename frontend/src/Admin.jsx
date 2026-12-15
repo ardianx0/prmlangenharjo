@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router'
-import { foundingEvent, profileDownload, services } from './content'
+import { useProfile } from './profile'
 import { Action, Brand, Empty, Field, Icon, IconTile, PageMeta, SectionTitle } from './ui'
 import { formatDate, todayDate } from './dates'
 
@@ -36,25 +36,21 @@ const leadRoutes = [
 ]
 
 export function Login({ signIn }) {
+  const { organization } = useProfile()
   const navigate = useNavigate()
   const [error, setError] = useState('')
-  function enter() {
+  async function submit(event) {
+    event.preventDefault()
     try {
-      signIn()
+      await signIn(new FormData(event.currentTarget))
       navigate('/kelola', { replace: true })
     } catch {
-      setError('Sesi demo tidak dapat disimpan. Periksa pengaturan penyimpanan peramban.')
+      setError('Gagal masuk. Periksa akun pengurus dan koneksi server.')
     }
-  }
-  function submit(event) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    if (data.get('username').trim() === 'demo' && data.get('password') === 'prm-demo') enter()
-    else setError('Nama pengguna atau kata sandi demo tidak sesuai.')
   }
   return (
     <div className="min-h-screen bg-tint">
-      <PageMeta title="Masuk Pengurus" description="Masuk ke pratinjau panel pengurus PRM Langenharjo." />
+      <PageMeta title="Masuk Pengurus" description={`Masuk ke panel pengurus ${organization.shortName}.`} />
       <header className="identity text-white">
         <div className="shell py-4">
           <Brand />
@@ -65,7 +61,7 @@ export function Login({ signIn }) {
           <div className="identity p-5 text-white sm:p-7">
             <p className="text-[11px] font-bold tracking-widest uppercase">Panel pengurus</p>
             <h1 className="mt-1 text-2xl">Masuk Pengurus</h1>
-            <p className="mt-2 text-xs text-white/90">Coba panel pengelolaan PRM Langenharjo.</p>
+            <p className="mt-2 text-xs text-white/90">Panel pengelolaan {organization.shortName}.</p>
           </div>
           <form onSubmit={submit} className="grid gap-4 p-5 sm:p-7">
             {error && (
@@ -78,7 +74,6 @@ export function Login({ signIn }) {
               name="username"
               autoComplete="username"
               required
-              placeholder="demo"
             />
             <Field
               label="Kata sandi"
@@ -86,17 +81,9 @@ export function Login({ signIn }) {
               type="password"
               autoComplete="current-password"
               required
-              placeholder="prm-demo"
             />
             <Action type="submit" icon="arrow" className="w-full">
               Masuk
-            </Action>
-            <div className="rounded-lg bg-tint p-3 text-xs text-muted">
-              Akun demo <strong className="text-navy">demo</strong> · Kata sandi{' '}
-              <strong className="text-navy">prm-demo</strong>
-            </div>
-            <Action variant="outline" onClick={enter}>
-              Gunakan akun demo
             </Action>
             <Link to="/" className="text-action justify-center">
               Kembali ke portal publik
@@ -109,7 +96,6 @@ export function Login({ signIn }) {
 }
 
 export function AdminLayout({ signOut, unreadCount }) {
-  const navigate = useNavigate()
   return (
     <div className="min-h-screen bg-paper">
       <header className="identity sticky top-0 z-30 text-white shadow-sm">
@@ -117,7 +103,7 @@ export function AdminLayout({ signOut, unreadCount }) {
           <Brand admin />
           <div className="flex flex-wrap items-center gap-2">
             <span className="hidden rounded-full border border-white/30 bg-white/10 px-3 py-1 text-xs font-semibold sm:inline">
-              Pengurus demo
+              Pengurus
             </span>
             <Link
               to="/"
@@ -128,10 +114,7 @@ export function AdminLayout({ signOut, unreadCount }) {
             </Link>
             <button
               type="button"
-              onClick={() => {
-                signOut()
-                navigate('/masuk', { replace: true })
-              }}
+              onClick={signOut}
               className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/35 bg-[#8f273f] px-2.5 text-xs font-semibold outline-white hover:bg-[#a32e49]"
             >
               <Icon name="logout" /> Keluar
@@ -176,10 +159,11 @@ export function AdminLayout({ signOut, unreadCount }) {
 }
 
 export function Dashboard({ data }) {
+  const { organization, services } = useProfile()
   const metrics = [
     ['berita', data.berita.length],
-    ['agenda', data.agenda.length + 1],
-    ['dokumen', data.dokumen.length + 1],
+    ['agenda', data.agenda.length],
+    ['dokumen', data.dokumen.length],
     ['pesan', data.pesan.length],
   ]
   const unread = data.pesan.filter((message) => !message.read).length
@@ -187,15 +171,15 @@ export function Dashboard({ data }) {
     <>
       <PageMeta
         title="Dashboard Pengurus"
-        description="Ringkasan kelola berita, agenda, unduhan, dan pesan masuk PRM Langenharjo."
+        description={`Ringkasan kelola berita, agenda, unduhan, dan pesan masuk ${organization.shortName}.`}
       />
       <section className="identity rounded-xl p-5 text-white sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-[10px] font-bold tracking-widest uppercase">Panel pengelola website</p>
-            <h1 className="mt-1.5 text-2xl leading-tight sm:text-3xl">Konsol Pengelolaan PRM Langenharjo</h1>
+            <h1 className="mt-1.5 text-2xl leading-tight sm:text-3xl">Konsol Pengelolaan {organization.shortName}</h1>
             <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/90">
-              Selamat datang, Pengurus Demo. Perubahan pada panel ini tersimpan di peramban ini.
+              Selamat datang di panel pengurus.
             </p>
           </div>
           <Action to="/" variant="outline" icon="external">
@@ -279,23 +263,22 @@ export function Dashboard({ data }) {
 }
 
 export function AdminTable({ module, items, remove }) {
+  const { organization } = useProfile()
   const [pending, setPending] = useState(null)
   const [notice, setNotice] = useState('')
   const info = modules[module]
-  const reference = module === 'agenda' ? foundingEvent : module === 'dokumen' ? profileDownload : null
-  const rows = reference ? [...items, reference] : items
-  function confirmRemove() {
+  async function confirmRemove() {
     try {
-      remove(pending.id)
+      await remove(pending.id)
       setNotice('Konten dihapus.')
       setPending(null)
     } catch {
-      setNotice('Konten belum bisa dihapus. Periksa penyimpanan peramban.')
+      setNotice('Konten belum bisa dihapus. Periksa koneksi server.')
     }
   }
   return (
     <>
-      <PageMeta title={info.title} description={`Kelola ${info.singular} PRM Langenharjo.`} />
+      <PageMeta title={info.title} description={`Kelola ${info.singular} ${organization.shortName}.`} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl sm:text-3xl">{info.title}</h1>
         <Action to={`/kelola/${module}/baru`} icon="plus">
@@ -320,7 +303,7 @@ export function AdminTable({ module, items, remove }) {
           </div>
         </div>
       )}
-      {rows.length ? (
+      {items.length ? (
         <div
           className="panel overflow-x-auto"
           tabIndex={0}
@@ -342,7 +325,7 @@ export function AdminTable({ module, items, remove }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((item) => (
+              {items.map((item) => (
                 <tr key={item.id} className="border-b border-line last:border-b-0">
                   <th scope="row" className="max-w-52 px-3 py-2 font-semibold wrap-anywhere">
                     {item.title}
@@ -361,7 +344,7 @@ export function AdminTable({ module, items, remove }) {
                     )}
                   </td>
                   <td className="p-2 text-right">
-                    {item === reference ? (
+                    {item.generated ? (
                       <span className="text-xs text-muted">Data profil</span>
                     ) : (
                       <div className="flex justify-end gap-1">
@@ -391,7 +374,7 @@ export function AdminTable({ module, items, remove }) {
         </div>
       ) : (
         <Empty title={`Belum ada ${info.singular}`} icon={info.icon}>
-          Gunakan tombol di atas untuk menambahkan konten demo.
+          Gunakan tombol di atas untuk menambahkan konten.
         </Empty>
       )}
     </>
@@ -399,15 +382,6 @@ export function AdminTable({ module, items, remove }) {
 }
 
 const maxFileSize = 1_000_000
-
-function readFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(new Error('Berkas tidak dapat dibaca.'))
-    reader.readAsDataURL(file)
-  })
-}
 
 function createSlug(title, items) {
   const base =
@@ -426,6 +400,7 @@ function createSlug(title, items) {
 }
 
 function Editor({ module, items, item, save }) {
+  const { organization } = useProfile()
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
@@ -460,8 +435,7 @@ function Editor({ module, items, item, save }) {
     }
     setSaving(true)
     try {
-      const url = uploading ? await readFile(file) : null
-      const result = { id: item?.id ?? crypto.randomUUID(), title: text('title') }
+      const result = { id: item?.id, title: text('title') }
       if (isNews)
         Object.assign(result, {
           slug: item?.slug ?? createSlug(result.title, items),
@@ -470,7 +444,7 @@ function Editor({ module, items, item, save }) {
           body: text('body'),
           status: text('status'),
           imageAlt: text('imageAlt'),
-          image: url ?? (raw.get('removeImage') ? '' : (item?.image ?? '')),
+          ...(uploading ? { image: file } : raw.get('removeImage') ? { image: '' } : {}),
         })
       if (isAgenda)
         Object.assign(result, {
@@ -481,18 +455,12 @@ function Editor({ module, items, item, save }) {
       if (isDocument)
         Object.assign(result, {
           description: text('description'),
-          url: url ?? item.url,
-          filename: uploading ? file.name : item.filename,
+          ...(uploading ? { file } : {}),
         })
-      save(result)
+      await save(result)
       navigate(`/kelola/${module}`)
-    } catch (error) {
-      setErrors({
-        storage:
-          error.name === 'QuotaExceededError'
-            ? 'Penyimpanan peramban penuh. Hapus berkas demo lama atau gunakan berkas yang lebih kecil.'
-            : 'Konten belum tersimpan. Periksa berkas dan penyimpanan peramban.',
-      })
+    } catch {
+      setErrors({ storage: 'Konten belum tersimpan. Periksa isian, berkas, dan koneksi server.' })
       setSaving(false)
     }
   }
@@ -500,7 +468,7 @@ function Editor({ module, items, item, save }) {
     <>
       <PageMeta
         title={heading}
-        description={`Formulir pengelolaan ${modules[module].singular} PRM Langenharjo.`}
+        description={`Formulir pengelolaan ${modules[module].singular} ${organization.shortName}.`}
       />
       <Link to={`/kelola/${module}`} className="text-action mb-3">
         ← Kembali ke {modules[module].singular}
@@ -634,7 +602,7 @@ function Editor({ module, items, item, save }) {
 
 export function AdminEditor({ module, items, save }) {
   const { id } = useParams()
-  const item = items.find((value) => value.id === id)
+  const item = items.find((value) => !value.generated && value.id === id)
   if (id && !item)
     return (
       <>
@@ -649,10 +617,11 @@ export function AdminEditor({ module, items, save }) {
 }
 
 export function Inbox({ messages, markRead }) {
+  const { organization } = useProfile()
   const [notice, setNotice] = useState('')
   return (
     <>
-      <PageMeta title="Pesan Masuk" description="Baca dan tandai pesan masuk demo PRM Langenharjo." />
+      <PageMeta title="Pesan Masuk" description={`Baca dan tandai pesan masuk ${organization.shortName}.`} />
       <h1 className="mb-4 text-2xl sm:text-3xl">Pesan Masuk</h1>
       {notice && (
         <p className="mb-3 rounded-lg bg-tint p-3 text-xs" role="status">
@@ -683,12 +652,12 @@ export function Inbox({ messages, markRead }) {
                   <Action
                     variant="soft"
                     className="justify-self-start"
-                    onClick={() => {
+                    onClick={async () => {
                       try {
-                        markRead({ ...message, read: true })
+                        await markRead({ ...message, read: true })
                         setNotice('Pesan ditandai sudah dibaca.')
                       } catch {
-                        setNotice('Status pesan gagal disimpan. Periksa penyimpanan peramban.')
+                        setNotice('Status pesan gagal disimpan. Periksa koneksi server.')
                       }
                     }}
                   >
@@ -701,7 +670,7 @@ export function Inbox({ messages, markRead }) {
         </div>
       ) : (
         <Empty icon="mail" title="Belum ada pesan masuk">
-          Pesan yang disimpan melalui formulir kontak demo akan tampil di sini.
+          Pesan yang disimpan melalui formulir kontak akan tampil di sini.
         </Empty>
       )}
     </>

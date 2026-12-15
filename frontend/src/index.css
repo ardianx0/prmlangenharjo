@@ -87,14 +87,3 @@
     @apply list-decimal space-y-2 pl-5;
   }
 }
-
-.hero-emblem {
-  background:
-    repeating-radial-gradient(
-      circle at 50% 45%,
-      transparent 0 27px,
-      #0e2e7512 28px 29px,
-      transparent 30px 49px
-    ),
-    radial-gradient(ellipse at 68% 6%, #d8f3e5, transparent 66%), linear-gradient(135deg, #eef2ff, #c6d1f3);
-}
