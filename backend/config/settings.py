@@ -10,27 +10,38 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
+import sys
 from pathlib import Path
+
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+for filename in ('.env.local', '.env'):
+    load_dotenv(BASE_DIR.parent / filename, interpolate=False)
+load_dotenv(BASE_DIR / '.env', interpolate=False)
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-i%%6m^y_r)^q&0ejglo(^zdd)ol$$_%87jkr@83&maxiy)ti2t'
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = []
-
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'local-development-only')
+DEBUG = os.getenv('DJANGO_DEBUG', '0' if os.getenv('DATABASE_URL') else '1') == '1'
+ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+if not SECRET_KEY or (not DEBUG and SECRET_KEY == 'local-development-only'):
+    raise ImproperlyConfigured('Set DJANGO_SECRET_KEY in backend/.env')
 
 # Application definition
 
 INSTALLED_APPS = [
+    'corsheaders',
+    'rest_framework',
+    'rest_framework.authtoken',
+    'portal',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -40,6 +51,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -80,6 +92,41 @@ DATABASES = {
 }
 
 
+database_url = os.getenv('DATABASE_URL')
+if database_url:
+    if sys.argv[1:2] == ['migrate']:
+        database_url = os.getenv('DATABASE_URL_UNPOOLED') or database_url
+    DATABASES['default'] = dj_database_url.parse(database_url, disable_server_side_cursors=True)
+elif not DEBUG:
+    raise ImproperlyConfigured('Missing DATABASE_URL')
+
+MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_URL = '/media/'
+if os.getenv('AWS_ENDPOINT_URL_S3'):
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3.S3Storage',
+            'OPTIONS': {
+                'bucket_name': 'uploads',
+                'endpoint_url': os.environ['AWS_ENDPOINT_URL_S3'],
+                'region_name': os.environ['AWS_REGION'],
+                'access_key': os.environ['AWS_ACCESS_KEY_ID'],
+                'secret_key': os.environ['AWS_SECRET_ACCESS_KEY'],
+                'addressing_style': 'path',
+                'signature_version': 's3v4',
+                'default_acl': None,
+            },
+        },
+        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    }
+elif not DEBUG:
+    raise ImproperlyConfigured('Missing AWS_ENDPOINT_URL_S3')
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.TokenAuthentication'],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAdminUser'],
+}
+
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
@@ -104,7 +151,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Asia/Jakarta'
 
 USE_I18N = True
 
@@ -125,3 +172,4 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+CORS_ALLOWED_ORIGINS = list(filter(None, os.getenv('DJANGO_CORS_ORIGINS', '').split(',')))

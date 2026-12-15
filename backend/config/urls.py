@@ -15,8 +15,26 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
+from django.conf import settings
+from django.conf.urls.static import static
+from django.urls import include, path
+from rest_framework.routers import SimpleRouter
+
+from portal import api, profile
+
+router = SimpleRouter()
+router.register('berita', api.NewsViewSet)
+router.register('agenda', api.EventViewSet)
+router.register('dokumen', api.DocumentViewSet)
+router.register('pesan', api.MessageViewSet)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/profil/', profile.profile),
+    path('api/profil/unduh/', profile.download, name='profile-download'),
+    path('api/login/', api.login),
+    path('api/logout/', api.logout),
+    path('api/', include(router.urls)),
 ]
+if settings.DEBUG and settings.STORAGES['default']['BACKEND'].endswith('FileSystemStorage'):
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
