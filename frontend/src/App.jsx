@@ -1,121 +1,162 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useRef, useState } from 'react'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
+import { AdminEditor, AdminLayout, AdminTable, Dashboard, Inbox, Login } from './Admin'
+import {
+  Agenda,
+  Branch,
+  Contact,
+  Documents,
+  Enterprises,
+  Home,
+  Leaders,
+  News,
+  NewsDetail,
+  NotFound,
+  Profile,
+  ProgramDetail,
+  Programs,
+} from './PublicPages'
+import { PublicLayout, RoutePosition } from './ui'
+import { todayDate } from './dates'
+
+const contentKey = 'prm-langenharjo:content:v1'
+const sessionKey = 'prm-langenharjo:demo-session'
+const emptyContent = { berita: [], agenda: [], dokumen: [], pesan: [] }
+const editable = ['berita', 'agenda', 'dokumen']
+
+function readContent() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(contentKey))
+    return Object.fromEntries(
+      Object.keys(emptyContent).map((key) => [key, Array.isArray(saved?.[key]) ? saved[key] : []]),
+    )
+  } catch {
+    return emptyContent
+  }
+}
+
+function readSession() {
+  try {
+    return window.sessionStorage.getItem(sessionKey) === 'active'
+  } catch {
+    return false
+  }
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [data, setData] = useState(readContent)
+  const currentData = useRef(data)
+  const [signedIn, setSignedIn] = useState(readSession)
+  const news = data.berita
+    .filter((item) => item.status === 'published' && item.date <= todayDate())
+    .toSorted((a, b) => b.date.localeCompare(a.date))
+  const unreadCount = data.pesan.filter((item) => !item.read).length
+
+  function changeData(key, update) {
+    const current = currentData.current
+    const next = { ...current, [key]: update(current[key]) }
+    window.localStorage.setItem(contentKey, JSON.stringify(next))
+    currentData.current = next
+    setData(next)
+  }
+
+  function saveItem(key, item) {
+    changeData(key, (list) =>
+      list.some((entry) => entry.id === item.id)
+        ? list.map((entry) => (entry.id === item.id ? item : entry))
+        : [item, ...list],
+    )
+  }
+
+  function signIn() {
+    window.sessionStorage.setItem(sessionKey, 'active')
+    setSignedIn(true)
+  }
+
+  function signOut() {
+    window.sessionStorage.removeItem(sessionKey)
+    setSignedIn(false)
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <BrowserRouter>
+      <a
+        href="#main"
+        id="top"
+        className="sr-only z-50 rounded-lg bg-white p-3 font-bold text-navy focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
+        Langsung ke isi halaman
+      </a>
+      <RoutePosition />
+      <Routes>
+        <Route
+          element={
+            <PublicLayout>
+              <Outlet />
+            </PublicLayout>
+          }
         >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          <Route index element={<Home news={news} events={data.agenda} documents={data.dokumen} />} />
+          <Route path="profil" element={<Profile />} />
+          <Route path="pimpinan" element={<Leaders />} />
+          <Route path="struktur" element={<Navigate to="/pimpinan" replace />} />
+          <Route path="ranting" element={<Branch />} />
+          <Route path="layanan" element={<Programs />} />
+          <Route path="layanan/:slug" element={<ProgramDetail />} />
+          <Route path="amal-usaha" element={<Enterprises />} />
+          <Route path="berita" element={<News news={news} />} />
+          <Route path="berita/:slug" element={<NewsDetail news={news} />} />
+          <Route path="agenda" element={<Agenda events={data.agenda} />} />
+          <Route path="unduhan" element={<Documents documents={data.dokumen} />} />
+          <Route path="kontak" element={<Contact addMessage={(message) => saveItem('pesan', message)} />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+        <Route
+          path="masuk"
+          element={signedIn ? <Navigate to="/kelola" replace /> : <Login signIn={signIn} />}
+        />
+        <Route
+          path="kelola"
+          element={
+            signedIn ? (
+              <AdminLayout signOut={signOut} unreadCount={unreadCount} />
+            ) : (
+              <Navigate to="/masuk" replace />
+            )
+          }
+        >
+          <Route index element={<Dashboard data={data} />} />
+          {editable.map((key) => (
+            <Route key={key} path={key}>
+              <Route
+                index
+                element={
+                  <AdminTable
+                    key={key}
+                    module={key}
+                    items={data[key]}
+                    remove={(id) => changeData(key, (list) => list.filter((item) => item.id !== id))}
+                  />
+                }
+              />
+              <Route
+                path="baru"
+                element={<AdminEditor module={key} items={data[key]} save={(item) => saveItem(key, item)} />}
+              />
+              <Route
+                path=":id"
+                element={<AdminEditor module={key} items={data[key]} save={(item) => saveItem(key, item)} />}
+              />
+            </Route>
+          ))}
+          <Route
+            path="pesan"
+            element={<Inbox messages={data.pesan} markRead={(message) => saveItem('pesan', message)} />}
+          />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   )
 }
 
