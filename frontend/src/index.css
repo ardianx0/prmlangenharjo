@@ -1,5 +1,10 @@
 @import 'tailwindcss';
 
+@keyframes portal-loading {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
 @theme {
   --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
   --color-ink: #141b2b;
@@ -58,6 +63,15 @@
   }
   .panel {
     @apply rounded-xl border border-line bg-white shadow-card;
+  }
+  .portal-loading-bar {
+    @apply mx-auto;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .portal-loading-bar {
+      margin-inline: 0;
+      animation: portal-loading 1.4s ease-in-out infinite;
+    }
   }
   .action {
     @apply inline-flex min-h-11 items-center justify-center gap-2.5 rounded-lg border border-transparent px-4 py-2.5 text-center text-xs font-bold transition sm:px-5;

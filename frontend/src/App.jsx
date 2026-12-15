@@ -1,6 +1,7 @@
 import { startTransition, useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes, useNavigate } from 'react-router'
 import { AdminEditor, AdminLayout, AdminTable, Dashboard, Inbox, Login } from './Admin'
+import LoadingScreen from './LoadingScreen'
 import {
   Agenda,
   Branch,
@@ -59,7 +60,7 @@ function App() {
       </p>
     )
   }
-  if (!data) return <p role="status">Memuat data…</p>
+  if (!data) return <LoadingScreen />
 
   const news = publishedNews(data.berita).toSorted((a, b) => b.date.localeCompare(a.date))
   const unreadCount = data.pesan.filter((item) => !item.read).length
