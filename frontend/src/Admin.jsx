@@ -37,15 +37,19 @@ const leadRoutes = [
 
 export function Login({ signIn }) {
   const { organization } = useProfile()
-  const navigate = useNavigate()
   const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
   async function submit(event) {
     event.preventDefault()
+    if (pending) return
+    setError('')
+    setPending(true)
     try {
       await signIn(new FormData(event.currentTarget))
-      navigate('/kelola', { replace: true })
     } catch {
       setError('Gagal masuk. Periksa akun pengurus dan koneksi server.')
+    } finally {
+      setPending(false)
     }
   }
   return (
@@ -82,8 +86,8 @@ export function Login({ signIn }) {
               autoComplete="current-password"
               required
             />
-            <Action type="submit" icon="arrow" className="w-full">
-              Masuk
+            <Action type="submit" icon="arrow" className="w-full disabled:cursor-wait" disabled={pending}>
+              {pending ? 'Sedang masuk…' : 'Masuk'}
             </Action>
             <Link to="/" className="text-action justify-center">
               Kembali ke portal publik
@@ -96,6 +100,13 @@ export function Login({ signIn }) {
 }
 
 export function AdminLayout({ signOut, unreadCount }) {
+  const [pending, setPending] = useState(false)
+
+  async function exit() {
+    setPending(true)
+    await signOut()
+  }
+
   return (
     <div className="min-h-screen bg-paper">
       <header className="identity sticky top-0 z-30 text-white shadow-sm">
@@ -114,10 +125,11 @@ export function AdminLayout({ signOut, unreadCount }) {
             </Link>
             <button
               type="button"
-              onClick={signOut}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/35 bg-[#8f273f] px-2.5 text-xs font-semibold outline-white hover:bg-[#a32e49]"
+              onClick={exit}
+              disabled={pending}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/35 bg-[#8f273f] px-2.5 text-xs font-semibold outline-white hover:bg-[#a32e49] disabled:cursor-wait"
             >
-              <Icon name="logout" /> Keluar
+              <Icon name="logout" /> {pending ? 'Sedang keluar…' : 'Keluar'}
             </button>
           </div>
         </div>

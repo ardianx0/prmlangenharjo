@@ -5,11 +5,10 @@ export function hasSession() {
   return Boolean(sessionStorage.getItem(sessionKey))
 }
 
-export async function request(path, method = 'GET', body) {
-  const token = sessionStorage.getItem(sessionKey)
+export async function request(path, method = 'GET', body, token = sessionStorage.getItem(sessionKey)) {
   const headers = token ? { Authorization: `Token ${token}` } : {}
   const response = await fetch(`${base}/${path}/`, { method, headers, body })
-  if (response.status === 401 && token) {
+  if (response.status === 401 && token && token === sessionStorage.getItem(sessionKey)) {
     sessionStorage.removeItem(sessionKey)
     window.location.reload()
   }
@@ -18,17 +17,22 @@ export async function request(path, method = 'GET', body) {
 }
 
 export async function login(credentials) {
-  const { token } = await request('login', 'POST', credentials)
+  const { token } = await request('login', 'POST', credentials, null)
+  return token
+}
+
+export function saveSession(token) {
   sessionStorage.setItem(sessionKey, token)
 }
 
 export async function logout() {
+  const token = sessionStorage.getItem(sessionKey)
+  sessionStorage.removeItem(sessionKey)
+  if (!token) return
+
   try {
-    await request('logout', 'POST')
+    await request('logout', 'POST', undefined, token)
   } catch {
     console.warn('Sesi server belum dapat dicabut.')
-  } finally {
-    sessionStorage.removeItem(sessionKey)
-    window.location.replace('/masuk')
   }
 }
