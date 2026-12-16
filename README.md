@@ -17,6 +17,54 @@
 - Backend: Django + Django REST Framework (Python, pengelola dependensi uv)
 - Frontend: Vite + React + Tailwind CSS
 
+## Implementasi PRM Langenharjo
+
+Objek proyek adalah **Pimpinan Ranting Muhammadiyah Desa Langenharjo** di Kecamatan Grogol, Kabupaten Sukoharjo. PRM ini berada di lingkungan **PCM Grogol**. Sekretariatnya beralamat di Masjid Maimunah, Tegalsari RT 04/RW 05.
+
+| Data dan aset | Sumber | Tanggal akses atau terima |
+|---|---|---|
+| Profil, sejarah, pengurus, program, dan jadwal rutin | `PROFIL PRM LANGENHARJO.pdf` dan keterangan Drs. Giyanta, M.Pd. | Belum tercatat |
+| Alamat Masjid Maimunah | [Pergub Jawa Tengah No. 14 Tahun 2025](https://bpkad.jatengprov.go.id/anggaran-apbd/download/PERGUB_NOMOR_14_TAHUN_2025_TENTANG_PERUBAHAN_KEDUA_ATAS_PERATURAN_GUBERNUR_NOMOR_38_TAHUN_2024_TENTANG_PENJABARAN_APBD_PROVINSI_JAWA_TENGAH_TA_2025_2025#page=1606), alamat juga tercantum pada dokumen profil | 16 Desember 2026 |
+| Upgrading PRM/PRA, 17–18 Juli 2025 | [Kabar Muhammadiyah](https://kabarmuh.id/prm-langenharjo-gelar-upgrading-bangkitkan-semangat-kader-lewat-penguatan-ideologis/) | 16 Desember 2026 |
+| TPA, donor darah, dan edukasi pencegahan KDRT serta foto dokumentasi | [Laporan PKL Kemuhammadiyahan UMS minggu ke-7](https://id.scribd.com/document/879182975/Laporan-Kemuh-Minggu-Ke-5-Dan-6), PDF lengkap hlm. 3–6 | 16 Desember 2026 |
+| Tautan organisasi induk daerah | [PDM Sukoharjo](https://pdmsukoharjo.or.id/) | 16 Desember 2026 |
+| Logo Muhammadiyah | [Wikimedia Commons, CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Muhammadiyah.svg) | Belum tercatat |
+
+Referensi visual dari proyek sebelumnya dicatat di [README frontend](frontend/README.md#sumber). Bukti izin dan akun demo staf dikumpulkan terpisah dari repo.
+
+| Anggota | Kontribusi yang tercatat di Git |
+|---|---|
+| Ardian Gymnastiar | Struktur awal, rute dan tampilan frontend, dashboard, perbaikan autentikasi, dan konfigurasi Vercel |
+| Irfan Yudhistira | Model data Django, integrasi API, integrasi Neon, dan deployment backend di Render |
+
+### Arsitektur dan URL produksi
+
+```mermaid
+flowchart LR
+    Browser --> FE["React · Vercel · prmlangenharjo.fyd.web.id"]
+    FE --> API["Django REST Framework · Render · prmlangenharjo-backend.onrender.com"]
+    API --> DB["PostgreSQL · Neon"]
+    API --> Media["Neon Object Storage · uploads"]
+    Browser -->|URL media bertanda tangan| Media
+```
+
+| Komponen | URL atau layanan | Alasan |
+|---|---|---|
+| Frontend | [Portal PRM Langenharjo](https://prmlangenharjo.fyd.web.id/) di Vercel | Vite menghasilkan aset statis dan rewrite Vercel mendukung pembukaan rute React secara langsung. |
+| API | [Django di Render](https://prmlangenharjo-backend.onrender.com/api/profil/) | Render menjalankan Django dengan Gunicorn dan TLS. |
+| Dokumentasi | [Swagger UI](https://prmlangenharjo-backend.onrender.com/api/docs/) dan [OpenAPI](https://prmlangenharjo-backend.onrender.com/api/schema/) | Rute dokumentasi tersedia dari versi backend yang memasang `drf-spectacular`. |
+| Data dan media | PostgreSQL dan bucket privat `uploads` di Neon | Database menyimpan nama objek dan Django menerbitkan URL media bertanda tangan. |
+
+| Nama DNS | Jenis | Nilai teramati |
+|---|---|---|
+| `prmlangenharjo.fyd.web.id` | `CNAME` | `d83c44274ce31227.vercel-dns-017.com.` |
+
+### Menjalankan di laptop
+
+Gunakan petunjuk [backend](backend/README.md) dan [frontend](frontend/README.md). Untuk database kosong, jalankan `uv run python manage.py migrate` dari `backend/`, lalu `uv run python manage.py seed_data`. Migrasi mengisi konten awal. `seed_data --bucket-media` menautkan aset berita dan galeri yang sudah tersedia di Neon, sedangkan `seed_data --media-dir /path/ke/foto` mengambil berkas lokal. Nama berkas dan sumbernya dicatat di [README backend](backend/README.md#konten-organisasi).
+
+Variabel backend ada di [backend/.env.example](backend/.env.example). Frontend membaca `VITE_API_URL` dari [frontend/.env.example](frontend/.env.example). Token staf dikirim lewat header `Authorization` dan disimpan di `sessionStorage` per tab. Skrip yang berhasil berjalan melalui XSS dapat membaca token tersebut. Token DRF bawaan tidak punya masa kedaluwarsa otomatis. Saat token dicabut atau ditolak dengan respons `401`, frontend menghapus sesi lokal dan halaman pengurus mengarahkan pengguna untuk masuk kembali.
+
 ---
 
 **Mata kuliah:** Pemrograman Web berbasis Framework (TIF1336)

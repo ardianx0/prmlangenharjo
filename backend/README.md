@@ -37,13 +37,17 @@ konfigurasi Neon. Jangan memasukkan rahasia ke variabel Vite.
 
 ## Menjalankan aplikasi
 
+Untuk pengembangan lokal, tambahkan `DJANGO_LOCAL_SQLITE=1` dan `DJANGO_DEBUG=1`
+ke `backend/.env`. Django akan memakai `backend/db.sqlite3` dan `backend/media`
+meskipun `.env.local` di root memuat koneksi Neon. Atur `VITE_API_URL=/api` di
+`frontend/.env` atau biarkan kosong agar Vite memakai proxy lokal.
+
 ```sh
-npm run build
 cd backend
-uv run python manage.py migrate --plan
-uv run python manage.py migrate
-uv run python manage.py createsuperuser
-uv run python manage.py runserver 127.0.0.1:8000
+uv sync --locked
+uv run --locked python manage.py migrate
+uv run --locked python manage.py createsuperuser
+uv run --locked python manage.py runserver 127.0.0.1:8000
 ```
 
 Di terminal lain dari root jalankan `npm run dev` atau
@@ -77,6 +81,26 @@ React membaca `GET /api/profil/` ketika halaman dimuat. Unduhan
 `/api/profil/unduh/` menghasilkan TXT dari profil dan prioritas terkini.
 Agenda peresmian merupakan arsip terpisah yang bisa diedit di panel pengurus.
 
+Migrasi `0005_seed_public_content` memasukkan empat artikel dari liputan Kabar
+Muhammadiyah dan laporan PKL Kemuhammadiyahan UMS. Tiga artikel PKL memakai
+tanggal arsip di Juli 2024. Tanggal kegiatan yang terkonfirmasi dicatat di
+isi artikel. Judul dan artikel yang telah diedit pengurus tetap dipertahankan
+saat `seed_data` dijalankan kembali.
+
+```sh
+uv run python manage.py seed_data
+uv run python manage.py seed_data --bucket-media
+```
+
+Media awal di bucket `uploads` memakai awalan `portal/dokumentasi-langenharjo/`.
+Foto PKL memakai nama `pengajaran-tpa.jpg`, `donor-darah.jpg`, dan
+`edukasi-kdrt.jpg`. Galeri beranda memakai `logoprm.jpeg`,
+`prm-upgading-Ikhwan.jpeg`, dan `prm-upgading-Akhwat.jpeg`. Sampul berita
+Upgrading memakai foto ikhwan.
+Untuk menyalin versi terbaru ke SQLite dan penyimpanan lokal, jalankan
+`uv run python manage.py seed_data --media-dir /path/ke/foto --replace-media`
+dengan direktori yang memuat keenam berkas dari bucket.
+
 ## Deployment backend di Render
 
 Setelah `render.yaml` tersedia di branch `main`, pilih **New → Blueprint**
@@ -91,8 +115,13 @@ Gunakan `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `AWS_REGION`,
 Render membuat `DJANGO_SECRET_KEY` dan menyediakan `RENDER_EXTERNAL_HOSTNAME`.
 Tambahkan domain API kustom ke `DJANGO_ALLOWED_HOSTS` jika digunakan.
 
+`DJANGO_LINK_SEED_MEDIA=1` pada Blueprint membuat migrasi konten awal
+merujuk ke objek foto dan logo yang sudah diunggah. Jika migrasi sudah dijalankan
+sebelum variabel itu aktif, gunakan `uv run python manage.py seed_data --bucket-media`
+sekali dari lingkungan yang terhubung ke database dan bucket produksi.
+
 Cek `/healthz/` untuk proses web, `/api/profil/` untuk koneksi database
-dan `/admin/login/` untuk tampilan admin. Origin frontend yang diizinkan
+serta `/admin/login/` dan `/api/docs/` untuk admin dan Swagger UI. Origin frontend yang diizinkan
 adalah `https://prmlangenharjo.fyd.web.id`. Jika frontend tidak memiliki
 proxy untuk `/api`, atur `VITE_API_URL` ke URL HTTPS aktual backend dengan
 akhiran `/api` di hosting frontend, lalu build ulang frontend.
