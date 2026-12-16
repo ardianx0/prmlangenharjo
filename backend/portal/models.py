@@ -37,6 +37,7 @@ class Entry(models.Model):
 
 class News(Entry):
     title = models.CharField(max_length=255)
+    byline = models.CharField('penulis', max_length=100, blank=True, default='Admin PRM Langenharjo')
     slug = models.SlugField(max_length=150, unique=True, blank=True)
     date = models.DateField()
     archive_year = models.PositiveSmallIntegerField('tahun arsip', null=True, blank=True)

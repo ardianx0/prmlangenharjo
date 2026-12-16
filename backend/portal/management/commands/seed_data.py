@@ -72,6 +72,7 @@ class Command(BaseCommand):
                     filename = UPGRADING_IKHWAN_FILENAME
                     values.update(image_alt=UPGRADING_IKHWAN_ALT, image_credit=UPGRADING_CREDIT)
                 values.setdefault('date', timezone.localdate())
+                values['byline'] = ''
                 if archive_date := PKL_ARCHIVE_DATES.get(slug):
                     values.update(date=archive_date, archive_year=archive_date.year)
                 values['status'] = 'published'

@@ -42,6 +42,7 @@ class NewsAdmin(admin.ModelAdmin):
     search_fields = ('title', 'body')
     prepopulated_fields = {'slug': ('title',)}
     date_hierarchy = 'date'
+    readonly_fields = ('byline',)
 
 
 @admin.register(Event)

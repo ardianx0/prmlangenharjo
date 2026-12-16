@@ -76,8 +76,9 @@ class NewsSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = News
-        fields = ['id', 'title', 'slug', 'date', 'archiveYear', 'summary', 'body', 'status', 'image',
+        fields = ['id', 'title', 'byline', 'slug', 'date', 'archiveYear', 'summary', 'body', 'status', 'image',
                   'imageAlt', 'imageCredit', 'sourceUrl']
+        read_only_fields = ['byline']
 
     def validate_image(self, file):
         if file:

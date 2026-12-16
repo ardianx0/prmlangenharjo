@@ -50,14 +50,17 @@ function ProgramCard({ service }) {
   )
 }
 
-function NewsDate({ article }) {
+function NewsMeta({ article }) {
   const year = article.archiveYear
   const archiveDate = year && article.date.startsWith(`${year}-`) ? article.date : null
   const label = archiveDate ? formatDate(archiveDate) : year || formatDate(article.date)
   return (
-    <time dateTime={archiveDate || (year ? String(year) : article.date)} className="text-xs font-semibold text-muted">
-      {year ? `Arsip ${label}` : label}
-    </time>
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs font-semibold text-muted">
+      <time dateTime={archiveDate || (year ? String(year) : article.date)}>
+        {year ? `Arsip ${label}` : label}
+      </time>
+      {article.byline && <span>Oleh {article.byline}</span>}
+    </div>
   )
 }
 
@@ -81,7 +84,7 @@ function NewsCard({ article, compact = false }) {
         )}
       </div>
       <div className={compact ? 'min-w-0 py-1 pr-1' : 'p-5'}>
-        <NewsDate article={article} />
+        <NewsMeta article={article} />
         <h3 className="mt-1 text-base leading-snug wrap-anywhere">
           <Link className="hover:text-green" to={`/berita/${article.slug}`}>
             {article.title}
@@ -180,9 +183,6 @@ export function Home({ news, events, documents }) {
       <section className="bg-paper">
         <div className="shell section-space grid items-center gap-8 lg:grid-cols-[1.2fr_1fr] lg:gap-14 xl:gap-[72px]">
           <div>
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-[#e1e8fd] px-3 py-1.5 text-[10px] font-bold tracking-wider text-navy uppercase sm:mb-6">
-              <span className="size-2 shrink-0 rounded-full bg-green" /> Portal persyarikatan · {organization.regency}
-            </div>
             <h1 className="max-w-xl text-[2rem] leading-[1.13] font-extrabold tracking-[-0.045em] sm:text-[2.75rem] xl:text-[3.15rem]">
               Dari {organization.village},{' '}
               <em className="identity-text not-italic">{organization.tagline}</em>
@@ -340,7 +340,7 @@ export function Home({ news, events, documents }) {
             <p className="eyebrow mb-2">Pusat dokumen dan informasi</p>
             <h2 className="text-2xl leading-tight sm:text-3xl">Dokumen publik dan layanan kontak</h2>
             <p className="mt-3 text-sm text-muted">
-              Unduh ringkasan profil atau lihat informasi sekretariat {organization.shortName}.
+              Unduh dokumen publik atau lihat informasi sekretariat {organization.shortName}.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               <Action to="/unduhan" icon="download">
@@ -801,7 +801,7 @@ export function NewsDetail({ news }) {
       <section className={pageBody}>
         <div className="shell">
           <article className="panel mx-auto max-w-[50rem] p-5 sm:p-8">
-            <NewsDate article={article} />
+            <NewsMeta article={article} />
             {article.image && (
               <figure className="mt-4">
                 <img src={article.image} alt={article.imageAlt || ''} className="max-h-[28rem] w-full rounded-lg object-contain" />
@@ -888,10 +888,11 @@ export function Documents({ documents }) {
       <PageHeading
         title="Pusat Unduhan"
         eyebrow="Dokumen publik"
-        description="Ringkasan profil dan dokumen publik yang tersedia untuk warga."
+        description="Dokumen publik yang diunggah pengurus untuk warga."
       />
       <section className={pageBody}>
         <div className="shell grid gap-3">
+          {documents.length === 0 && <Empty icon="download" title="Belum ada dokumen publik" />}
           {documents.map((doc) => (
             <article
               className="panel flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6"

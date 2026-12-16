@@ -51,9 +51,11 @@ class PortalTests(APITestCase):
         Image.new('RGB', (2, 2)).save(data, format='PNG')
         response = self.client.post(path, {
             'title': 'Test', 'slug': 'test', 'body': 'Content', 'status': 'draft',
+            'byline': 'Nama yang dikirim klien',
             'date': timezone.localdate(), 'image': SimpleUploadedFile('test.png', data.getvalue(), 'image/png'),
         })
         self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['byline'], 'Admin PRM Langenharjo')
         self.assertTrue(response.data['image'].startswith('http://testserver/media/'))
         key = News.objects.get().image.name
         self.assertTrue(default_storage.exists(key))
@@ -64,7 +66,9 @@ class PortalTests(APITestCase):
             self.assertEqual(result.status_code, 200, result.data)
         self.assertFalse(default_storage.exists(key))
         self.assertEqual(len(self.guest.get('/api/berita/').data['results']), 1)
-        self.assertEqual(self.guest.get('/api/berita/test/').status_code, 200)
+        published = self.guest.get('/api/berita/test/')
+        self.assertEqual(published.status_code, 200)
+        self.assertEqual(published.data['byline'], 'Admin PRM Langenharjo')
 
     def test_document(self):
         path = '/api/dokumen/'
@@ -184,6 +188,7 @@ class ProfileTests(APITestCase):
         call_command('seed_data', stdout=StringIO())
         self.assertEqual(News.objects.count(), 4)
         articles = self.client.get('/api/berita/').data['results']
+        self.assertTrue(all(not item['byline'] for item in articles))
         self.assertEqual(sum(item['archiveYear'] == 2024 for item in articles), 3)
         self.assertEqual({item['slug']: item['date'] for item in articles if item['archiveYear']}, {
             'donor-darah-masjid-maimunah': '2024-07-01',
