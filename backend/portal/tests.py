@@ -13,7 +13,7 @@ from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient, APITestCase
 
 from .data.hero_media import UPGRADING_AKHWAT_FILENAME, UPGRADING_IKHWAN_FILENAME, UPGRADING_SLUG
-from .models import Document, News, Profile
+from .models import Document, Leader, News, Profile, Program
 
 
 @override_settings(STORAGES={
@@ -117,6 +117,47 @@ class PortalTests(APITestCase):
         response = self.guest.post('/api/pesan/', {'name': 'X', 'email': 'invalid', 'subject': 'Y', 'body': 'Z'})
         self.assertEqual(response.status_code, 400)
         self.assertEqual(set(response.data), {'name', 'email', 'subject', 'body'})
+
+    def test_manage_leader_and_photo(self):
+        path = '/api/kelola/struktur/'
+        self.assertEqual(self.guest.get(path).status_code, 401)
+        member = User.objects.create_user('member')
+        token = Token.objects.create(user=member)
+        self.assertEqual(self.guest.post(path, {}, HTTP_AUTHORIZATION=f'Token {token.key}').status_code, 403)
+        data = BytesIO()
+        Image.new('RGB', (2, 2)).save(data, format='PNG')
+        result = self.client.post(path, {
+            'name': 'Pengurus uji', 'role': 'Ketua', 'section': 'chair', 'featured': True, 'position': 0,
+            'photo': SimpleUploadedFile('pengurus.png', data.getvalue(), 'image/png'),
+        })
+        self.assertEqual(result.status_code, 201, result.data)
+        leader_id = result.data['id']
+        self.assertEqual(self.guest.get('/api/profil/').data['leadership'][0]['id'], leader_id)
+        photo = Leader.objects.get(pk=leader_id).photo.name
+        with self.captureOnCommitCallbacks(execute=True):
+            result = self.client.patch(f'{path}{leader_id}/', {'role': 'Koordinator', 'photo': ''})
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertFalse(default_storage.exists(photo))
+        self.assertEqual(self.guest.get(f'/api/pengurus/{leader_id}/').data['role'], 'Koordinator')
+        self.assertEqual(self.client.delete(f'{path}{leader_id}/').status_code, 204)
+        self.assertEqual(self.guest.get(f'/api/pengurus/{leader_id}/').status_code, 404)
+
+    def test_manage_program_and_preserve_linked_schedule(self):
+        path = '/api/kelola/majelis-lembaga/'
+        self.assertEqual(self.guest.get(path).status_code, 401)
+        result = self.client.post(path, {'name': 'Majelis uji', 'group': 'Majelis', 'summary': 'Ringkasan uji'})
+        self.assertEqual(result.status_code, 201, result.data)
+        slug = result.data['slug']
+        detail = f"{path}{result.data['id']}/"
+        result = self.client.patch(detail, {'group': 'Lembaga', 'members': 'Anggota A\nAnggota B'})
+        self.assertEqual(result.status_code, 200, result.data)
+        program = next(item for item in self.guest.get('/api/profil/').data['services'] if item['slug'] == slug)
+        self.assertEqual(program['group'], 'Lembaga')
+        self.assertEqual(program['members'], ['Anggota A', 'Anggota B'])
+        self.assertEqual(self.client.delete(detail).status_code, 204)
+        self.assertEqual(self.guest.get(f'/api/layanan/{slug}/').status_code, 404)
+        linked = Program.objects.get(slug='tabligh')
+        self.assertEqual(self.client.delete(f'{path}{linked.pk}/').status_code, 409)
 
 class ProfileTests(APITestCase):
     def test_hero_uses_published_upgrading_cover(self):

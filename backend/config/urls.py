@@ -37,6 +37,8 @@ manage_router = SimpleRouter()
 manage_router.register('berita', api.NewsViewSet)
 manage_router.register('agenda', api.EventViewSet)
 manage_router.register('pesan', api.MessageViewSet)
+manage_router.register('struktur', api.ManageLeaderViewSet, basename='manage-leader')
+manage_router.register('majelis-lembaga', api.ManageProgramViewSet, basename='manage-program')
 
 
 def health(request):

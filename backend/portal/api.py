@@ -3,6 +3,7 @@ from pathlib import Path
 from django.contrib.auth import authenticate
 from django.db import transaction
 from django.db.models import F, Q
+from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view, inline_serializer
 from rest_framework import filters, mixins, serializers, viewsets
@@ -101,6 +102,8 @@ class EventSerializer(serializers.ModelSerializer):
 
 
 class LeaderSerializer(serializers.ModelSerializer):
+    photo = serializers.ImageField(required=False, allow_null=True)
+
     class Meta:
         model = Leader
         fields = ['id', 'name', 'role', 'section', 'note', 'featured', 'period', 'photo', 'position']
@@ -112,6 +115,8 @@ class LeaderSerializer(serializers.ModelSerializer):
 
 
 class ProgramSerializer(serializers.ModelSerializer):
+    image = serializers.ImageField(required=False, allow_null=True)
+
     class Meta:
         model = Program
         fields = ['id', 'slug', 'name', 'group', 'icon', 'summary', 'description', 'image',
@@ -258,11 +263,35 @@ class LeaderViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Leader.objects.all()
 
 
+class ManageLeaderViewSet(ContentViewSet):
+    serializer_class = LeaderSerializer
+    queryset = Leader.objects.all()
+    file_field = 'photo'
+
+    def get_permissions(self):
+        return [PortalStaff()]
+
+
 class ProgramViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ProgramSerializer
     permission_classes = [AllowAny]
     queryset = Program.objects.all()
     lookup_field = 'slug'
+
+
+class ManageProgramViewSet(ContentViewSet):
+    serializer_class = ProgramSerializer
+    queryset = Program.objects.all()
+    file_field = 'image'
+
+    def get_permissions(self):
+        return [PortalStaff()]
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response({'detail': 'Jadwal rutin masih terhubung. Kelola jadwal tersebut di Django Admin terlebih dahulu.'}, status=409)
 
 
 class LinkViewSet(viewsets.ReadOnlyModelViewSet):
