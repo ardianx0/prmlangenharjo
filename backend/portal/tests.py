@@ -1,14 +1,19 @@
-from io import BytesIO
+from datetime import timedelta
+from io import BytesIO, StringIO
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.core.management import call_command
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
 from PIL import Image
+from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient, APITestCase
 
-from .models import Document, News
+from .data.hero_media import UPGRADING_AKHWAT_FILENAME, UPGRADING_IKHWAN_FILENAME, UPGRADING_SLUG
+from .models import Document, News, Profile
 
 
 @override_settings(STORAGES={
@@ -17,9 +22,11 @@ from .models import Document, News
 })
 class PortalTests(APITestCase):
     def setUp(self):
+        cache.clear()
+        News.objects.all().delete()
         self.guest = APIClient()
         User.objects.create_user('staff', password='test-only', is_staff=True)
-        login = self.client.post('/api/login/', {'username': 'staff', 'password': 'test-only'})
+        login = self.client.post('/api/auth/token/', {'username': 'staff', 'password': 'test-only'})
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + login.data['token'])
 
     def test_message_privacy(self):
@@ -30,14 +37,16 @@ class PortalTests(APITestCase):
         })
         self.assertEqual(message.status_code, 201)
         self.assertFalse(message.data['read'])
+        path = '/api/kelola/pesan/'
         self.assertEqual(self.guest.get(path).status_code, 401)
+        self.assertEqual(self.client.post(path, {}).status_code, 405)
         self.assertEqual(self.client.get(path).data[0]['id'], message.data['id'])
         self.assertTrue(self.client.patch(path + message.data['id'] + '/').data['read'])
-        self.client.post('/api/logout/')
+        self.client.post('/api/auth/logout/')
         self.assertEqual(self.client.get(path).status_code, 401)
 
     def test_draft_and_image(self):
-        path = '/api/berita/'
+        path = '/api/kelola/berita/'
         data = BytesIO()
         Image.new('RGB', (2, 2)).save(data, format='PNG')
         response = self.client.post(path, {
@@ -45,14 +54,17 @@ class PortalTests(APITestCase):
             'date': timezone.localdate(), 'image': SimpleUploadedFile('test.png', data.getvalue(), 'image/png'),
         })
         self.assertEqual(response.status_code, 201, response.data)
+        self.assertTrue(response.data['image'].startswith('http://testserver/media/'))
         key = News.objects.get().image.name
         self.assertTrue(default_storage.exists(key))
-        self.assertEqual(self.guest.get(path).data, [])
+        self.assertEqual(self.guest.get('/api/berita/').data['results'], [])
+        self.assertEqual(self.client.get('/api/berita/test/').status_code, 404)
         with self.captureOnCommitCallbacks(execute=True):
             result = self.client.patch(path + response.data['id'] + '/', {'status': 'published', 'image': ''})
             self.assertEqual(result.status_code, 200, result.data)
         self.assertFalse(default_storage.exists(key))
-        self.assertEqual(len(self.guest.get(path).data), 1)
+        self.assertEqual(len(self.guest.get('/api/berita/').data['results']), 1)
+        self.assertEqual(self.guest.get('/api/berita/test/').status_code, 200)
 
     def test_document(self):
         path = '/api/dokumen/'
@@ -69,13 +81,77 @@ class PortalTests(APITestCase):
         self.assertFalse(default_storage.exists(document.file.name))
 
     def test_event(self):
-        path = '/api/agenda/'
+        path = '/api/kelola/agenda/'
         response = self.client.post(path, {'title': 'Event', 'date': timezone.localdate()})
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(self.guest.get(path).data[0]['title'], 'Event')
+        self.assertEqual(self.guest.get('/api/agenda/?waktu=akan-datang').data[0]['title'], 'Event')
+        self.assertEqual(len(self.guest.get('/api/agenda/?waktu=selesai').data), 1)
 
+
+    def test_public_news_search_pagination_and_future_detail(self):
+        today = timezone.localdate()
+        for number in range(7):
+            News.objects.create(title=f'Kajian {number}', body='Materi bersama', date=today, status='published')
+        future = News.objects.create(title='Kajian berikutnya', body='Materi bersama',
+                                     date=today + timedelta(days=1), status='published')
+        first = self.guest.get('/api/berita/?search=bersama').data
+        self.assertEqual(first['count'], 7)
+        self.assertEqual(len(first['results']), 6)
+        self.assertEqual(len(self.guest.get('/api/berita/?page=2').data['results']), 1)
+        self.assertEqual(self.guest.get(f'/api/berita/{future.slug}/').status_code, 404)
+
+    def test_news_permissions_and_duplicate_title(self):
+        path = '/api/kelola/berita/'
+        self.assertEqual(self.guest.get(path).status_code, 401)
+        member = User.objects.create_user('member')
+        token = Token.objects.create(user=member)
+        self.assertEqual(self.guest.get(path, HTTP_AUTHORIZATION=f'Token {token.key}').status_code, 403)
+        payload = {'title': 'Judul sama', 'body': 'Isi berita', 'date': timezone.localdate(), 'status': 'published'}
+        first = self.client.post(path, payload)
+        second = self.client.post(path, payload)
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(second.status_code, 201, second.data)
+        self.assertNotEqual(first.data['slug'], second.data['slug'])
+
+    def test_contact_validation(self):
+        response = self.guest.post('/api/pesan/', {'name': 'X', 'email': 'invalid', 'subject': 'Y', 'body': 'Z'})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(set(response.data), {'name', 'email', 'subject', 'body'})
 
 class ProfileTests(APITestCase):
+    def test_hero_uses_published_upgrading_cover(self):
+        article = News.objects.get(slug=UPGRADING_SLUG)
+        article.image = f'portal/dokumentasi-langenharjo/{UPGRADING_IKHWAN_FILENAME}'
+        article.save(update_fields=['image'])
+        Profile.objects.update(hero_secondary=f'portal/dokumentasi-langenharjo/{UPGRADING_AKHWAT_FILENAME}')
+        profile = self.client.get('/api/profil/').data
+        detail = self.client.get(f'/api/berita/{UPGRADING_SLUG}/').data
+        self.assertEqual(profile['heroNews']['image'], detail['image'])
+        self.assertTrue(profile['heroNews']['secondaryImage'].endswith(UPGRADING_AKHWAT_FILENAME))
+        self.assertTrue(detail['image'].endswith(UPGRADING_IKHWAN_FILENAME))
+        self.assertEqual(profile['heroNews']['slug'], UPGRADING_SLUG)
+        article.status = 'draft'
+        article.save(update_fields=['status'])
+        self.assertIsNone(self.client.get('/api/profil/').data['heroNews'])
+
+    def test_public_endpoints_and_seed_command(self):
+        for path in ('profil', 'pengurus', 'layanan', 'layanan/tabligh', 'tautan', 'berita', 'agenda', 'docs', 'schema'):
+            self.assertEqual(self.client.get(f'/api/{path}/').status_code, 200, path)
+        self.assertEqual(self.client.get('/api/layanan/tidak-ada/').status_code, 404)
+        News.objects.all().delete()
+        call_command('seed_data', stdout=StringIO())
+        call_command('seed_data', stdout=StringIO())
+        self.assertEqual(News.objects.count(), 4)
+        articles = self.client.get('/api/berita/').data['results']
+        self.assertEqual(sum(item['archiveYear'] == 2024 for item in articles), 3)
+        self.assertEqual({item['slug']: item['date'] for item in articles if item['archiveYear']}, {
+            'donor-darah-masjid-maimunah': '2024-07-01',
+            'pengajaran-tpa-masjid-maimunah-dan-al-huda': '2024-07-06',
+            'edukasi-pencegahan-kdrt-langenharjo': '2024-07-14',
+        })
+        self.assertIsNone(next(item for item in articles if item['slug'] == UPGRADING_SLUG)['archiveYear'])
+        self.assertEqual(self.client.get('/api/profil/').data['organization']['parentOrganization'], 'PCM Grogol')
+
     def test_seed_and_relationships(self):
         profile = self.client.get('/api/profil/').json()
         self.assertEqual(len(profile['leadership']), 9)

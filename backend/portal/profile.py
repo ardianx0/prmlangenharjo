@@ -3,39 +3,84 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_safe
+from drf_spectacular.utils import extend_schema, extend_schema_field, inline_serializer
+from rest_framework import serializers
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from .models import Enterprise, Leader, Priority, Profile, Program, RelatedLink, Schedule
+from .api import LeaderSerializer, LinkSerializer, ProgramSerializer, check_size
+from .data.hero_media import UPGRADING_SLUG
+from .models import Enterprise, Leader, News, Priority, Profile, Program, RelatedLink, Schedule
 
 
 def lines(text):
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
+class OrganizationSerializer(serializers.ModelSerializer):
+    shortName = serializers.CharField(source='short_name')
+    parentOrganization = serializers.CharField(source='parent_organization', allow_blank=True)
+    mission = serializers.SerializerMethodField()
+    location = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Profile
+        fields = ['name', 'shortName', 'kind', 'parentOrganization', 'period', 'location', 'village',
+                  'district', 'regency', 'address', 'hours', 'phone', 'email', 'tagline', 'introduction',
+                  'founded', 'decree', 'about', 'history', 'vision', 'mission', 'hero', 'metrics']
+
+    def get_location(self, org) -> str:
+        return f'{org.district}, {org.regency}'
+
+    def get_mission(self, org) -> list[str]:
+        return lines(org.mission)
+
+    def validate_hero(self, value):
+        if value:
+            check_size(value)
+        return value
+
+
+class HeroNewsSerializer(serializers.ModelSerializer):
+    imageAlt = serializers.CharField(source='image_alt')
+    secondaryImage = serializers.SerializerMethodField()
+
+    class Meta:
+        model = News
+        fields = ['slug', 'title', 'image', 'imageAlt', 'secondaryImage']
+
+    @extend_schema_field(serializers.ImageField(allow_null=True))
+    def get_secondaryImage(self, _article):
+        image = self.context['secondary_image']
+        return self.context['request'].build_absolute_uri(image.url) if image else None
+
+
+@extend_schema(responses=inline_serializer(name='PortalProfile', fields={
+    'organization': OrganizationSerializer(), 'leadership': LeaderSerializer(many=True),
+    'heroNews': HeroNewsSerializer(allow_null=True),
+    'services': serializers.ListField(child=serializers.DictField()),
+    'priorities': serializers.ListField(child=serializers.CharField()),
+    'focus': serializers.ListField(child=serializers.DictField()),
+    'enterprises': serializers.ListField(child=serializers.DictField()),
+    'links': LinkSerializer(many=True), 'recurring': serializers.ListField(child=serializers.DictField()),
+    'download': serializers.DictField(),
+}))
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def profile(request):
     org = get_object_or_404(Profile, pk=1)
     priorities = list(Priority.objects.select_related('program'))
-    services = list(Program.objects.values(
-        'slug', 'name', 'group', 'icon', 'summary', 'chair', 'secretary', 'members', 'activities', 'featured',
-    ))
+    context = {'request': request}
+    hero_news = News.objects.published().filter(slug=UPGRADING_SLUG).exclude(image='').first()
+    services = [dict(item) for item in ProgramSerializer(Program.objects.all(), many=True, context=context).data]
     for service in services:
         for key in ('members', 'activities'):
             service[key] = lines(service[key])
     return Response({
-        'organization': {
-            'name': org.name, 'shortName': org.short_name, 'period': org.period,
-            'location': f'{org.district}, {org.regency}', 'village': org.village,
-            'district': org.district, 'regency': org.regency, 'address': org.address,
-            'hours': org.hours, 'phone': org.phone, 'email': org.email,
-            'tagline': org.tagline, 'introduction': org.introduction,
-            'founded': org.founded, 'decree': org.decree, 'about': org.about,
-            'history': org.history, 'vision': org.vision, 'mission': lines(org.mission),
-        },
-        'leadership': list(Leader.objects.values('id', 'name', 'role', 'section', 'note', 'featured')),
+        'organization': OrganizationSerializer(org, context=context).data,
+        'heroNews': HeroNewsSerializer(hero_news, context={**context, 'secondary_image': org.hero_secondary}).data if hero_news else None,
+        'leadership': LeaderSerializer(Leader.objects.all(), many=True, context=context).data,
         'services': services,
         'priorities': [item.name for item in priorities],
         'focus': [
@@ -44,7 +89,7 @@ def profile(request):
             for item in priorities if item.enterprise_focus
         ],
         'enterprises': list(Enterprise.objects.values('id', 'name', 'description')),
-        'links': list(RelatedLink.objects.values('id', 'name', 'url')),
+        'links': LinkSerializer(RelatedLink.objects.all(), many=True).data,
         'recurring': [
             {'id': item.pk, 'title': item.name, 'schedule': item.schedule, 'slug': item.program.slug}
             for item in Schedule.objects.select_related('program')

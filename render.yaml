@@ -16,6 +16,8 @@ services:
         generateValue: true
       - key: DJANGO_CORS_ORIGINS
         value: https://prmlangenharjo.fyd.web.id
+      - key: DJANGO_LINK_SEED_MEDIA
+        value: "1"
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_URL_UNPOOLED

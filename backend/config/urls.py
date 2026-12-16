@@ -19,15 +19,24 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.http import JsonResponse
 from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import SimpleRouter
 
 from portal import api, profile
 
 router = SimpleRouter()
-router.register('berita', api.NewsViewSet)
-router.register('agenda', api.EventViewSet)
+router.register('berita', api.PublicNewsViewSet, basename='public-news')
+router.register('agenda', api.PublicEventViewSet, basename='public-agenda')
+router.register('pengurus', api.LeaderViewSet)
+router.register('layanan', api.ProgramViewSet)
+router.register('tautan', api.LinkViewSet)
 router.register('dokumen', api.DocumentViewSet)
-router.register('pesan', api.MessageViewSet)
+router.register('pesan', api.ContactViewSet, basename='contact')
+
+manage_router = SimpleRouter()
+manage_router.register('berita', api.NewsViewSet)
+manage_router.register('agenda', api.EventViewSet)
+manage_router.register('pesan', api.MessageViewSet)
 
 
 def health(request):
@@ -39,8 +48,13 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/profil/', profile.profile),
     path('api/profil/unduh/', profile.download, name='profile-download'),
+    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
+    path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
+    path('api/auth/token/', api.login),
+    path('api/auth/logout/', api.logout),
     path('api/login/', api.login),
     path('api/logout/', api.logout),
+    path('api/kelola/', include(manage_router.urls)),
     path('api/', include(router.urls)),
 ]
 if settings.DEBUG and settings.STORAGES['default']['BACKEND'].endswith('FileSystemStorage'):

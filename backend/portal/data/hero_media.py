@@ -1,0 +1,8 @@
+HERO_LOGO_FILENAME = 'logoprm.jpeg'
+UPGRADING_FILENAME = 'prm-upgading.jpeg'
+UPGRADING_SLUG = 'upgrading-prm-pra-langenharjo'
+UPGRADING_ALT = 'Dokumentasi Upgrading kader PRM dan PRA Langenharjo'
+UPGRADING_CREDIT = 'Dokumentasi PRM Langenharjo'
+UPGRADING_IKHWAN_FILENAME = 'prm-upgading-Ikhwan.jpeg'
+UPGRADING_AKHWAT_FILENAME = 'prm-upgading-Akhwat.jpeg'
+UPGRADING_IKHWAN_ALT = 'Foto bersama peserta ikhwan Upgrading PRM Langenharjo'

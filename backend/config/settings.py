@@ -29,9 +29,13 @@ load_dotenv(BASE_DIR / '.env', interpolate=False)
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
+local_sqlite = os.getenv('DJANGO_LOCAL_SQLITE') == '1'
+database_url = '' if local_sqlite else os.getenv('DATABASE_URL', '')
+storage_endpoint = '' if local_sqlite else os.getenv('AWS_ENDPOINT_URL_S3', '')
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'local-development-only')
-DEBUG = os.getenv('DJANGO_DEBUG', '0' if os.getenv('DATABASE_URL') else '1') == '1'
+DEBUG = os.getenv('DJANGO_DEBUG', '0' if database_url else '1') == '1'
 ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()]
 if os.getenv('RENDER') == 'true':
     if hostname := os.getenv('RENDER_EXTERNAL_HOSTNAME'):
         ALLOWED_HOSTS.append(hostname)
@@ -47,6 +51,8 @@ INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
     'rest_framework.authtoken',
+    'drf_spectacular',
+    'drf_spectacular_sidecar',
     'portal',
     'django.contrib.admin',
     'django.contrib.auth',
@@ -99,7 +105,6 @@ DATABASES = {
 }
 
 
-database_url = os.getenv('DATABASE_URL')
 if database_url:
     if sys.argv[1:2] == ['migrate']:
         database_url = os.getenv('DATABASE_URL_UNPOOLED') or database_url
@@ -109,13 +114,14 @@ elif not DEBUG:
 
 MEDIA_ROOT = BASE_DIR / 'media'
 MEDIA_URL = '/media/'
-if os.getenv('AWS_ENDPOINT_URL_S3'):
+DJANGO_LINK_SEED_MEDIA = os.getenv('DJANGO_LINK_SEED_MEDIA') == '1' and bool(storage_endpoint)
+if storage_endpoint:
     STORAGES = {
         'default': {
             'BACKEND': 'storages.backends.s3.S3Storage',
             'OPTIONS': {
                 'bucket_name': 'uploads',
-                'endpoint_url': os.environ['AWS_ENDPOINT_URL_S3'],
+                'endpoint_url': storage_endpoint,
                 'region_name': os.environ['AWS_REGION'],
                 'access_key': os.environ['AWS_ACCESS_KEY_ID'],
                 'secret_key': os.environ['AWS_SECRET_ACCESS_KEY'],
@@ -132,6 +138,16 @@ elif not DEBUG:
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.TokenAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAdminUser'],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'API PRM Langenharjo',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SWAGGER_UI_DIST': 'SIDECAR',
+    'SWAGGER_UI_FAVICON_HREF': 'SIDECAR',
+    'COMPONENT_SPLIT_REQUEST': True,
 }
 
 # Password validation
