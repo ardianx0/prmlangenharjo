@@ -50,7 +50,7 @@ async function loadContent() {
     hasSession() ? request('kelola/berita') : [],
     hasSession() ? request('kelola/pesan') : [],
   ])
-  return { profil, news: news.results, agenda, dokumen: [profil.download, ...dokumen], berita, pesan }
+  return { profil, news: news.results, agenda, dokumen, berita, pesan }
 }
 
 function App() {

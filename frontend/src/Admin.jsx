@@ -361,28 +361,24 @@ export function AdminTable({ module, items, remove }) {
                     )}
                   </td>
                   <td className="p-2 text-right">
-                    {item.generated ? (
-                      <span className="text-xs text-muted">Data profil</span>
-                    ) : (
-                      <div className="flex justify-end gap-1">
-                        <Link
-                          to={`/kelola/${module}/${item.id}`}
-                          className="rounded px-2 py-2 font-semibold text-navy hover:bg-tint"
-                        >
-                          Ubah
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNotice('')
-                            setPending(item)
-                          }}
-                          className="rounded px-2 py-2 font-semibold text-red-700 hover:bg-red-50"
-                        >
-                          Hapus
-                        </button>
-                      </div>
-                    )}
+                    <div className="flex justify-end gap-1">
+                      <Link
+                        to={`/kelola/${module}/${item.id}`}
+                        className="rounded px-2 py-2 font-semibold text-navy hover:bg-tint"
+                      >
+                        Ubah
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotice('')
+                          setPending(item)
+                        }}
+                        className="rounded px-2 py-2 font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Hapus
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -688,7 +684,7 @@ function Editor({ module, item, save }) {
 
 export function AdminEditor({ module, items, save }) {
   const { id } = useParams()
-  const item = items.find((value) => !value.generated && String(value.id) === id)
+  const item = items.find((value) => String(value.id) === id)
   if (id && !item)
     return (
       <>
