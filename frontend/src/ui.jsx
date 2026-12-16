@@ -172,7 +172,6 @@ const navigation = [
   ['/', 'Beranda'],
   ['/profil', 'Profil'],
   ['/pimpinan', 'Struktur'],
-  ['/ranting', 'Ranting'],
   ['/layanan', 'Program'],
   ['/amal-usaha', 'Amal Usaha'],
   ['/berita', 'Berita'],
@@ -277,6 +276,8 @@ function Footer() {
           <div>
             <h2 className="mb-3 text-sm">Sekretariat</h2>
             <address className="max-w-64 text-white/90 not-italic">{organization.address}</address>
+            {organization.phone && <a className="mt-1 block hover:underline" href={`tel:${organization.phone}`}>{organization.phone}</a>}
+            {organization.email && <a className="mt-1 block hover:underline" href={`mailto:${organization.email}`}>{organization.email}</a>}
             <Link to="/kontak" className="mt-2 inline-block font-semibold hover:underline">
               Hubungi kami →
             </Link>

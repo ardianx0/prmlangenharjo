@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useProfile } from './profile'
-import logoPrm from './assets/logoprm.jpeg'
+import HomeGallery from './HomeGallery'
 import { Action, Empty, Field, Icon, IconTile, PageHeading, PageMeta, SectionTitle } from './ui'
-import { formatDate, todayDate } from './dates'
+import { formatDate, splitEvents } from './dates'
+import { publicRequest } from './api'
 
 const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
 const pageBody = 'section-space bg-paper'
@@ -14,15 +15,16 @@ function LeaderCard({ leader, primary = false }) {
     <article
       className={`flex min-w-0 items-start gap-4 rounded-xl border border-line p-5 sm:p-6 ${primary ? 'bg-chip' : 'bg-white'}`}
     >
-      <span
+      {leader.photo ? <img src={leader.photo} alt="" className="size-12 shrink-0 rounded-full object-cover" /> : <span
         className={`grid size-12 shrink-0 place-items-center rounded-full text-white ${primary ? 'bg-green' : 'bg-navy'}`}
       >
         <Icon name="person" className="size-5" />
-      </span>
+      </span>}
       <div>
         <p className="eyebrow mb-1">{leader.role}</p>
         <h3 className="text-base">{leader.name}</h3>
-        <p className="mt-1 text-xs text-muted">{leader.note || `Periode ${organization.period}`}</p>
+        <p className="mt-1 text-xs text-muted">Periode {leader.period || organization.period}</p>
+        {leader.note && <p className="mt-1 text-xs text-muted">{leader.note}</p>}
       </div>
     </article>
   )
@@ -31,7 +33,9 @@ function LeaderCard({ leader, primary = false }) {
 function ProgramCard({ service }) {
   return (
     <article className="panel flex flex-col items-start p-6">
-      <IconTile name={service.icon} green={service.group === 'Lembaga'} />
+      {service.image ? (
+        <img src={service.image} alt="" loading="lazy" className="aspect-video w-full rounded-lg object-cover" />
+      ) : <IconTile name={service.icon} green={service.group === 'Lembaga'} />}
       <span className="eyebrow mt-4 mb-1">{service.group}</span>
       <h3 className="text-lg leading-snug">
         <Link to={`/layanan/${service.slug}`} className="hover:text-green">
@@ -43,6 +47,17 @@ function ProgramCard({ service }) {
         Lihat program <Icon />
       </Link>
     </article>
+  )
+}
+
+function NewsDate({ article }) {
+  const year = article.archiveYear
+  const archiveDate = year && article.date.startsWith(`${year}-`) ? article.date : null
+  const label = archiveDate ? formatDate(archiveDate) : year || formatDate(article.date)
+  return (
+    <time dateTime={archiveDate || (year ? String(year) : article.date)} className="text-xs font-semibold text-muted">
+      {year ? `Arsip ${label}` : label}
+    </time>
   )
 }
 
@@ -66,9 +81,7 @@ function NewsCard({ article, compact = false }) {
         )}
       </div>
       <div className={compact ? 'min-w-0 py-1 pr-1' : 'p-5'}>
-        <time dateTime={article.date} className="text-xs font-semibold text-muted">
-          {formatDate(article.date)}
-        </time>
+        <NewsDate article={article} />
         <h3 className="mt-1 text-base leading-snug wrap-anywhere">
           <Link className="hover:text-green" to={`/berita/${article.slug}`}>
             {article.title}
@@ -103,6 +116,7 @@ function EventCard({ event }) {
             {event.location}
           </p>
         )}
+        {event.startTime && <p className="mt-1 text-xs text-muted">{event.startTime} WIB</p>}
         {event.description && <p className="mt-2 text-xs text-muted">{event.description}</p>}
       </div>
     </article>
@@ -147,17 +161,16 @@ function exploreLinks(organization, services, focus) {
 }
 
 export function Home({ news, events, documents }) {
-  const { organization, leadership, services, focus } = useProfile()
+  const { organization, leadership, services, focus, heroNews } = useProfile()
   const metrics = [
     [services.filter(({ group }) => group === 'Majelis').length, 'Majelis', 'Bidang kerja persyarikatan'],
     [services.filter(({ group }) => group === 'Lembaga').length, 'Lembaga', 'Pelayanan dan pemberdayaan'],
     [organization.founded.slice(0, 4), 'Tahun peresmian', formatDate(organization.founded)],
-    [news.length, 'Berita terbit', 'Kabar kegiatan persyarikatan'],
   ]
-  const nextEvents = events
-    .filter((event) => event.date >= todayDate())
-    .toSorted((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 3)
+  const numbers = Array.isArray(organization.metrics) && organization.metrics.length === 3
+    ? organization.metrics.map(({ value, label }) => [value, label])
+    : metrics
+  const nextEvents = splitEvents(events).upcoming.slice(0, 3)
   return (
     <>
       <PageMeta
@@ -197,23 +210,9 @@ export function Home({ news, events, documents }) {
             </div>
           </div>
           <div className="grid gap-4">
-            <figure className="grid content-center gap-3 overflow-hidden rounded-2xl border border-line bg-linear-to-b from-white from-35% to-[#eaf1fc] py-6 text-center shadow-card sm:gap-4 sm:py-8">
-              <img
-                src={logoPrm}
-                alt={`Logo ${organization.shortName}`}
-                width="1254"
-                height="1254"
-                fetchPriority="high"
-                className="block aspect-[3] w-full object-cover object-[50%_51%] mix-blend-multiply"
-              />
-              <figcaption className="px-3">
-                <span className="flex items-center justify-center gap-3 text-xs font-extrabold tracking-[0.16em] text-green uppercase before:h-px before:w-8 before:bg-green/40 after:h-px after:w-8 after:bg-green/40 sm:text-sm">
-                  {organization.shortName}
-                </span>
-              </figcaption>
-            </figure>
+            <HomeGallery organization={organization} heroNews={heroNews} />
             <dl className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
-              {metrics.map(([count, label, hint], i) => (
+              {numbers.map(([count, label, hint], i) => (
                 <div key={label} className="panel grid content-start gap-1 px-3 py-3.5 sm:px-4 sm:py-4">
                   <dt className="row-start-2 text-[10px] font-extrabold tracking-wider uppercase sm:text-[11px]">
                     {label}
@@ -223,7 +222,7 @@ export function Home({ news, events, documents }) {
                   >
                     {count}
                   </dd>
-                  <dd className="row-start-3 text-[11px] text-muted">{hint}</dd>
+                  {hint && <dd className="row-start-3 text-[11px] text-muted">{hint}</dd>}
                 </div>
               ))}
             </dl>
@@ -283,7 +282,7 @@ export function Home({ news, events, documents }) {
             </Action>
           </SectionTitle>
           <div className={grid}>
-            {services.filter((service) => service.featured).map((service) => (
+            {services.filter((service) => service.featured).slice(0, 3).map((service) => (
               <ProgramCard key={service.slug} service={service} />
             ))}
           </div>
@@ -303,7 +302,9 @@ export function Home({ news, events, documents }) {
                 Kabar persyarikatan terbaru
               </h3>
               <div className="grid gap-3">
-                {news.length ? (
+                {news === null ? (
+                  <p role="alert">Berita terbaru belum bisa dimuat. <Link className="text-action" to="/berita">Buka halaman berita</Link></p>
+                ) : news.length ? (
                   news.slice(0, 3).map((article) => <NewsCard key={article.id} article={article} compact />)
                 ) : (
                   <Empty title="Belum ada berita terbit">
@@ -503,50 +504,6 @@ export function Leaders() {
   )
 }
 
-export function Branch() {
-  const { organization } = useProfile()
-  return (
-    <>
-      <PageHeading
-        title="Ranting Muhammadiyah"
-        eyebrow="Basis persyarikatan"
-        description={`Informasi ranting dan sekretariat Muhammadiyah di Desa ${organization.village}.`}
-      />
-      <section className={pageBody}>
-        <div className="shell">
-          <article className="panel max-w-3xl p-5 sm:p-8">
-            <IconTile name="branches" />
-            <h2 className="mt-4 text-2xl">{organization.name}</h2>
-            <p className="mt-3 text-muted">{organization.about}</p>
-            <dl className="mt-5 grid gap-4 rounded-lg bg-tint p-4 sm:grid-cols-2">
-              <div>
-                <dt className="eyebrow">Sekretariat</dt>
-                <dd>{organization.address}</dd>
-              </div>
-              <div>
-                <dt className="eyebrow">Surat keputusan peresmian</dt>
-                <dd>
-                  {organization.decree}
-                  <br />
-                  {formatDate(organization.founded)}
-                </dd>
-              </div>
-            </dl>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Action to="/pimpinan" icon="branches">
-                Lihat pengurus
-              </Action>
-              <Action to="/kontak" variant="outline" icon="location">
-                Informasi kontak
-              </Action>
-            </div>
-          </article>
-        </div>
-      </section>
-    </>
-  )
-}
-
 export function Programs() {
   const { organization, services, priorities } = useProfile()
   const [params, setParams] = useSearchParams()
@@ -618,6 +575,8 @@ export function ProgramDetail() {
         <div className="shell grid items-start gap-5 lg:grid-cols-[1.6fr_1fr]">
           <article className="panel p-5 sm:p-8">
             <IconTile name={service.icon} />
+            {service.image && <img src={service.image} alt="" className="mt-4 w-full rounded-lg" />}
+            {service.description && <p className="mt-4 text-muted">{service.description}</p>}
             <h2 className="mt-4 text-2xl">Rencana kegiatan</h2>
             <ol className="mt-4 list-decimal space-y-3 pl-5 text-muted">
               {service.activities.map((activity) => (
@@ -692,18 +651,30 @@ export function Enterprises() {
 
 const pageSize = 6
 
-export function News({ news }) {
+function useNewsRequest(path, term = '', page = 1) {
+  const key = JSON.stringify([path, term, page])
+  const [result, setResult] = useState(null)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let active = true
+    const query = path === 'berita' ? { search: term, page } : undefined
+    publicRequest(path, query)
+      .then((data) => active && setResult({ key, attempt, data }))
+      .catch((error) => active && setResult({ key, attempt, error }))
+    return () => { active = false }
+  }, [path, term, page, key, attempt])
+  const current = result?.key === key && result.attempt === attempt ? result : null
+  return { current, retry: () => setAttempt((count) => count + 1) }
+}
+
+export function News() {
   const { organization } = useProfile()
   const [params, setParams] = useSearchParams()
   const term = params.get('q') || ''
-  const newsFiltered = news.filter((item) =>
-    `${item.title} ${item.summary} ${item.body}`
-      .toLocaleLowerCase('id')
-      .includes(term.toLocaleLowerCase('id')),
-  )
-  const pageCount = Math.max(1, Math.ceil(newsFiltered.length / pageSize))
-  const page = Math.min(pageCount, Math.max(1, Number.parseInt(params.get('page'), 10) || 1))
-  const pageItems = newsFiltered.slice((page - 1) * pageSize, page * pageSize)
+  const page = Math.max(1, Number.parseInt(params.get('page'), 10) || 1)
+  const { current, retry } = useNewsRequest('berita', term, page)
+  const pageCount = Math.max(1, Math.ceil((current?.data?.count || 0) / pageSize))
+  const pageItems = current?.data?.results || []
 
   function pageLink(number) {
     const next = new URLSearchParams()
@@ -747,10 +718,16 @@ export function News({ news }) {
               </Action>
             )}
           </form>
-          <p className="mb-4 text-xs font-semibold text-muted" aria-live="polite">
-            {newsFiltered.length} berita{term && <> untuk “{term}”</>}
-          </p>
-          {pageItems.length ? (
+          {current?.data && <p className="mb-4 text-xs font-semibold text-muted" aria-live="polite">
+            {current.data.count} berita{term && <> untuk “{term}”</>}
+          </p>}
+          {!current ? <p role="status">Memuat berita…</p> : current.error ? (
+            <p role="alert" className="panel p-4">
+              {current.error.status === 404 && page > 1 ? (
+                <>Halaman berita tidak tersedia. <Link className="text-action" to={pageLink(1)}>Kembali ke halaman pertama</Link></>
+              ) : <><span>Berita belum bisa dimuat. </span><button className="text-action" onClick={retry}>Coba lagi</button></>}
+            </p>
+          ) : pageItems.length ? (
             <div className={grid}>
               {pageItems.map((article) => (
                 <NewsCard key={article.id} article={article} />
@@ -792,8 +769,13 @@ export function News({ news }) {
 
 export function NewsDetail({ news }) {
   const { slug } = useParams()
-  const article = news.find((item) => item.slug === slug)
-  if (!article) return <NotFound />
+  const { current, retry } = useNewsRequest(`berita/${encodeURIComponent(slug)}`)
+  if (!current) return <p role="status" className="shell py-8">Memuat berita…</p>
+  if (current.error?.status === 404) return <NotFound />
+  if (current.error) return (
+    <p role="alert" className="shell py-8">Berita belum bisa dimuat. <button className="text-action" onClick={retry}>Coba lagi</button></p>
+  )
+  const article = current.data
   const related = news.filter((item) => item.slug !== slug).slice(0, 3)
   return (
     <>
@@ -806,17 +788,15 @@ export function NewsDetail({ news }) {
       <section className={pageBody}>
         <div className="shell">
           <article className="panel mx-auto max-w-[50rem] p-5 sm:p-8">
-            <time dateTime={article.date} className="text-xs font-semibold text-muted">
-              {formatDate(article.date)}
-            </time>
+            <NewsDate article={article} />
             {article.image && (
-              <img
-                src={article.image}
-                alt={article.imageAlt || ''}
-                className="mt-4 max-h-[28rem] w-full rounded-lg object-contain"
-              />
+              <figure className="mt-4">
+                <img src={article.image} alt={article.imageAlt || ''} className="max-h-[28rem] w-full rounded-lg object-contain" />
+                {article.imageCredit && <figcaption className="mt-2 text-xs text-muted">Foto · {article.imageCredit}</figcaption>}
+              </figure>
             )}
             <div className="mt-4 text-sm leading-7 wrap-anywhere whitespace-pre-wrap">{article.body}</div>
+            {article.sourceUrl && <a className="text-action mt-4" href={article.sourceUrl} target="_blank" rel="noreferrer">Baca sumber berita <Icon name="external" /></a>}
           </article>
           {related.length > 0 && (
             <div className="mt-10">
@@ -836,13 +816,7 @@ export function NewsDetail({ news }) {
 
 export function Agenda({ events }) {
   const { organization, recurring } = useProfile()
-  const today = todayDate()
-  const upcoming = events
-    .filter((event) => event.date >= today)
-    .toSorted((a, b) => a.date.localeCompare(b.date))
-  const past = events.filter((event) => event.date < today).sort((a, b) =>
-    b.date.localeCompare(a.date),
-  )
+  const { upcoming, past } = splitEvents(events)
   return (
     <>
       <PageHeading
@@ -932,8 +906,11 @@ export function Contact({ addMessage }) {
   const { organization } = useProfile()
   const [errors, setErrors] = useState({})
   const [feedback, setFeedback] = useState('')
+  const [sending, setSending] = useState(false)
+  const mapQuery = encodeURIComponent(organization.address)
   async function submit(event) {
     event.preventDefault()
+    if (sending) return
     const form = event.currentTarget
     const values = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]))
     const issues = {}
@@ -948,14 +925,21 @@ export function Contact({ addMessage }) {
       form.elements.namedItem(firstInvalid)?.focus()
       return
     }
+    setSending(true)
     try {
       await addMessage(values)
       form.reset()
       setFeedback('Pesan terkirim ke pengurus.')
-    } catch {
-      setErrors({
-        storage: 'Pesan belum tersimpan. Periksa koneksi server.',
-      })
+    } catch (error) {
+      const invalid = Object.keys(values).filter((key) => Array.isArray(error.fields?.[key]))
+      if (error.status === 400 && invalid.length) {
+        setErrors(Object.fromEntries(invalid.map((key) => [key, error.fields[key].join(' ')])))
+        form.elements.namedItem(invalid[0])?.focus()
+      } else {
+        setErrors({ storage: error.status === 429 ? 'Terlalu banyak pesan. Coba lagi nanti.' : 'Pesan belum tersimpan. Periksa koneksi server.' })
+      }
+    } finally {
+      setSending(false)
     }
   }
   return (
@@ -1003,8 +987,8 @@ export function Contact({ addMessage }) {
             />
             <Field name="subject" label="Subjek" required maxLength={120} error={errors.subject} />
             <Field name="body" label="Pesan" multiline required maxLength={1500} error={errors.body} />
-            <Action type="submit" className="justify-self-start" icon="mail">
-              Kirim pesan
+            <Action type="submit" className="justify-self-start disabled:opacity-60" icon="mail" disabled={sending}>
+              {sending ? 'Mengirim…' : 'Kirim pesan'}
             </Action>
           </form>
           <aside className="panel p-4 sm:p-6">
@@ -1016,6 +1000,21 @@ export function Contact({ addMessage }) {
             <div className="mt-5 rounded-lg bg-tint p-3 text-xs text-muted">
               <strong className="block text-ink">Jam layanan</strong>{organization.hours || 'Informasi jam layanan belum tersedia.'}
             </div>
+            {organization.address && (
+              <div className="mt-5">
+                <iframe
+                  title={`Peta sekretariat ${organization.shortName}`}
+                  src={`https://maps.google.com/maps?q=${mapQuery}&output=embed`}
+                  className="h-64 w-full rounded-lg border border-line"
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+                <a className="text-action mt-3" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noreferrer">
+                  Buka di Google Maps <Icon name="external" />
+                </a>
+              </div>
+            )}
           </aside>
         </div>
       </section>

@@ -395,23 +395,7 @@ export function AdminTable({ module, items, remove }) {
 
 const maxFileSize = 1_000_000
 
-function createSlug(title, items) {
-  const base =
-    title
-      .normalize('NFKD')
-      .toLowerCase()
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 100) || 'berita'
-  const used = new Set(items.map((item) => item.slug))
-  let slug = base
-  let suffix = 2
-  while (used.has(slug)) slug = `${base}-${suffix++}`
-  return slug
-}
-
-function Editor({ module, items, item, save }) {
+function Editor({ module, item, save }) {
   const { organization } = useProfile()
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
@@ -450,17 +434,19 @@ function Editor({ module, items, item, save }) {
       const result = { id: item?.id, title: text('title') }
       if (isNews)
         Object.assign(result, {
-          slug: item?.slug ?? createSlug(result.title, items),
           date: text('date') || todayDate(),
           summary: text('summary'),
           body: text('body'),
           status: text('status'),
           imageAlt: text('imageAlt'),
+          imageCredit: text('imageCredit'),
+          sourceUrl: text('sourceUrl'),
           ...(uploading ? { image: file } : raw.get('removeImage') ? { image: '' } : {}),
         })
       if (isAgenda)
         Object.assign(result, {
           date: text('date'),
+          startTime: text('startTime'),
           location: text('location'),
           description: text('description'),
         })
@@ -561,6 +547,8 @@ function Editor({ module, items, item, save }) {
               maxLength={160}
               defaultValue={item?.imageAlt}
             />
+            <Field label="Kredit foto" name="imageCredit" maxLength={255} defaultValue={item?.imageCredit} />
+            <Field label="URL sumber berita" name="sourceUrl" type="url" maxLength={500} defaultValue={item?.sourceUrl} />
           </>
         )}
         {isAgenda && (
@@ -573,6 +561,7 @@ function Editor({ module, items, item, save }) {
               defaultValue={item?.date}
               error={errors.date}
             />
+            <Field label="Jam mulai (WIB)" name="startTime" type="time" defaultValue={item?.startTime} />
             <Field label="Lokasi" name="location" maxLength={180} defaultValue={item?.location} />
           </div>
         )}
@@ -625,7 +614,7 @@ export function AdminEditor({ module, items, save }) {
         </Action>
       </>
     )
-  return <Editor key={id || module} module={module} items={items} item={item} save={save} />
+  return <Editor key={id || module} module={module} item={item} save={save} />
 }
 
 export function Inbox({ messages, markRead }) {
