@@ -21,7 +21,28 @@ import { PublicLayout, RoutePosition } from './ui'
 import { ProfileContext } from './profile'
 import { hasSession, login, logout, publicRequest, request, saveSession } from './api'
 
-const editable = ['berita', 'agenda', 'dokumen']
+const editable = ['berita', 'agenda', 'dokumen', 'struktur', 'majelis-lembaga']
+const profileLists = { struktur: 'leadership', 'majelis-lembaga': 'services' }
+
+function contentItems(data, key) {
+  const profileKey = profileLists[key]
+  return profileKey ? data.profil[profileKey] : data[key]
+}
+
+function updateItems(data, key, items) {
+  const profileKey = profileLists[key]
+  if (!profileKey) return { ...data, [key]: items }
+
+  const profil = {
+    ...data.profil,
+    [profileKey]: items.toSorted((a, b) => a.position - b.position || a.id - b.id),
+  }
+  if (key === 'majelis-lembaga') {
+    const programSlugs = new Set(items.map((item) => item.slug))
+    profil.focus = profil.focus.map((item) => programSlugs.has(item.slug) ? item : { ...item, slug: null })
+  }
+  return { ...data, profil }
+}
 
 async function loadContent() {
   const [profil, news, agenda, dokumen, berita, pesan] = await Promise.all([
@@ -66,19 +87,24 @@ function App() {
     const path = key === 'dokumen' ? key : `kelola/${key}`
     const saved = item.id ? await request(`${path}/${item.id}`, 'PATCH', form) : await request(path, 'POST', form)
     if (!hasSession()) return
-    setData((current) => ({
-      ...current,
-      [key]: item.id
-        ? current[key].map((entry) => entry.id === saved.id ? saved : entry)
-        : [saved, ...current[key]],
-    }))
+    if (key === 'majelis-lembaga') {
+      for (const field of ['members', 'activities']) {
+        saved[field] = saved[field].split('\n').map((line) => line.trim()).filter(Boolean)
+      }
+    }
+    setData((current) => {
+      const items = contentItems(current, key)
+      return updateItems(current, key, item.id
+        ? items.map((entry) => entry.id === saved.id ? saved : entry)
+        : [saved, ...items])
+    })
     if (key === 'berita') refreshPublicNews()
   }
 
   async function removeItem(key, id) {
     const path = key === 'dokumen' ? key : `kelola/${key}`
     await request(`${path}/${id}`, 'DELETE')
-    setData((current) => ({ ...current, [key]: current[key].filter((item) => item.id !== id) }))
+    setData((current) => updateItems(current, key, contentItems(current, key).filter((item) => item.id !== id)))
     if (key === 'berita') refreshPublicNews()
   }
 
@@ -164,18 +190,18 @@ function App() {
                   <AdminTable
                     key={key}
                     module={key}
-                    items={data[key]}
+                    items={contentItems(data, key)}
                     remove={(id) => removeItem(key, id)}
                   />
                 }
               />
               <Route
                 path="baru"
-                element={<AdminEditor module={key} items={data[key]} save={(item) => saveItem(key, item)} />}
+                element={<AdminEditor module={key} items={contentItems(data, key)} save={(item) => saveItem(key, item)} />}
               />
               <Route
                 path=":id"
-                element={<AdminEditor module={key} items={data[key]} save={(item) => saveItem(key, item)} />}
+                element={<AdminEditor module={key} items={contentItems(data, key)} save={(item) => saveItem(key, item)} />}
               />
             </Route>
           ))}

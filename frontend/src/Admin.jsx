@@ -26,10 +26,24 @@ const modules = {
     create: 'Unggah dokumen',
     description: 'Sediakan berkas publik agar mudah diakses masyarakat.',
   },
+  struktur: {
+    title: 'Struktur pengurus', singular: 'pengurus', icon: 'branches',
+    create: 'Tambah pengurus', description: 'Kelola pimpinan, pengurus, dan penasihat.',
+  },
+  'majelis-lembaga': {
+    title: 'Majelis & lembaga', singular: 'bidang', icon: 'building',
+    create: 'Tambah majelis atau lembaga', description: 'Kelola bidang kerja dan susunan anggotanya.',
+  },
   pesan: { title: 'Pesan masuk', icon: 'mail' },
 }
 
-const formHeading = { berita: 'Berita', agenda: 'Agenda', dokumen: 'Dokumen' }
+const formHeading = {
+  berita: 'Berita', agenda: 'Agenda', dokumen: 'Dokumen', struktur: 'Pengurus', 'majelis-lembaga': 'Majelis atau Lembaga',
+}
+const leaderSections = [
+  ['chair', 'Ketua'], ['deputy', 'Wakil Ketua'], ['secretariat', 'Kesekretariatan'],
+  ['treasury', 'Kebendaharaan'], ['advisor', 'Penasihat'],
+]
 const leadRoutes = [
   ['/kelola', 'Ringkasan', 'dashboard'],
   ...Object.entries(modules).map(([key, mod]) => [`/kelola/${key}`, mod.title, mod.icon]),
@@ -171,11 +185,13 @@ export function AdminLayout({ signOut, unreadCount }) {
 }
 
 export function Dashboard({ data }) {
-  const { organization, services } = useProfile()
+  const { organization, leadership, services } = useProfile()
   const metrics = [
     ['berita', data.berita.length],
     ['agenda', data.agenda.length],
     ['dokumen', data.dokumen.length],
+    ['struktur', leadership.length],
+    ['majelis-lembaga', services.length],
     ['pesan', data.pesan.length],
   ]
   const unread = data.pesan.filter((message) => !message.read).length
@@ -210,23 +226,6 @@ export function Dashboard({ data }) {
             <span className="text-action">
               {key === 'pesan' ? `${unread} belum dibaca` : 'Lihat dan kelola'}
               <Icon />
-            </span>
-          </Link>
-        ))}
-        {[
-          ['/pimpinan', 'Majelis', 'branches', 'Majelis'],
-          ['/layanan?bidang=Lembaga', 'Lembaga', 'building', 'Lembaga'],
-        ].map(([to, label, icon, group]) => (
-          <Link to={to} className="panel min-w-0 p-3.5 hover:border-navy/40 sm:p-4" key={label}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold">{label}</span>
-              <IconTile name={icon} green />
-            </div>
-            <strong className="my-2 block text-3xl leading-none text-green">
-              {services.filter((item) => item.group === group).length}
-            </strong>
-            <span className="text-action">
-              Lihat di portal <Icon name="external" />
             </span>
           </Link>
         ))}
@@ -278,14 +277,20 @@ export function AdminTable({ module, items, remove }) {
   const { organization } = useProfile()
   const [pending, setPending] = useState(null)
   const [notice, setNotice] = useState('')
+  const [removing, setRemoving] = useState(false)
   const info = modules[module]
+  const column = { berita: 'Status', agenda: 'Tanggal', dokumen: 'Berkas', struktur: 'Jabatan', 'majelis-lembaga': 'Jenis' }
   async function confirmRemove() {
+    if (removing) return
+    setRemoving(true)
     try {
       await remove(pending.id)
       setNotice('Konten dihapus.')
       setPending(null)
-    } catch {
-      setNotice('Konten belum bisa dihapus. Periksa koneksi server.')
+    } catch (error) {
+      setNotice(error.fields?.detail || 'Konten belum bisa dihapus. Periksa koneksi server.')
+    } finally {
+      setRemoving(false)
     }
   }
   return (
@@ -304,12 +309,12 @@ export function AdminTable({ module, items, remove }) {
       )}
       {pending && (
         <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4">
-          <p className="text-sm font-semibold wrap-anywhere">Hapus “{pending.title}”?</p>
+          <p className="text-sm font-semibold wrap-anywhere">Hapus “{pending.name || pending.title}”?</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Action onClick={confirmRemove} variant="outline" className="!border-red-200 !text-red-700">
+            <Action onClick={confirmRemove} variant="outline" className="!border-red-200 !text-red-700" disabled={removing}>
               Ya, hapus
             </Action>
-            <Action variant="outline" onClick={() => setPending(null)}>
+            <Action variant="outline" onClick={() => setPending(null)} disabled={removing}>
               Batal
             </Action>
           </div>
@@ -326,10 +331,10 @@ export function AdminTable({ module, items, remove }) {
             <thead className="bg-chip text-navy">
               <tr>
                 <th scope="col" className="p-3">
-                  Judul
+                  {['struktur', 'majelis-lembaga'].includes(module) ? 'Nama' : 'Judul'}
                 </th>
                 <th scope="col" className="p-3">
-                  {module === 'berita' ? 'Status' : module === 'agenda' ? 'Tanggal' : 'Berkas'}
+                  {column[module]}
                 </th>
                 <th scope="col" className="p-3 text-right">
                   Tindakan
@@ -340,7 +345,7 @@ export function AdminTable({ module, items, remove }) {
               {items.map((item) => (
                 <tr key={item.id} className="border-b border-line last:border-b-0">
                   <th scope="row" className="max-w-52 px-3 py-2 font-semibold wrap-anywhere">
-                    {item.title}
+                    {item.name || item.title}
                   </th>
                   <td className="max-w-44 px-3 py-2 wrap-anywhere">
                     {module === 'berita' ? (
@@ -352,7 +357,7 @@ export function AdminTable({ module, items, remove }) {
                     ) : module === 'agenda' ? (
                       formatDate(item.date)
                     ) : (
-                      item.filename
+                      item.role || item.group || item.filename
                     )}
                   </td>
                   <td className="p-2 text-right">
@@ -395,6 +400,61 @@ export function AdminTable({ module, items, remove }) {
 
 const maxFileSize = 1_000_000
 
+function StructureFields({ item, isLeader, errors }) {
+  const image = isLeader ? item?.photo : item?.image
+  return (
+    <>
+      <Field label="Nama" name="name" maxLength={255} required defaultValue={item?.name} error={errors.name} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block text-xs font-bold">
+          <span className="mb-1.5 block">{isLeader ? 'Bagian pengurus' : 'Jenis bidang'}</span>
+          {isLeader ? (
+            <select name="section" className="field" defaultValue={item?.section || 'chair'}>
+              {leaderSections.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          ) : (
+            <select name="group" className="field" defaultValue={item?.group || 'Majelis'}>
+              <option>Majelis</option>
+              <option>Lembaga</option>
+            </select>
+          )}
+        </label>
+        <Field label="Urutan tampil" name="position" type="number" min={0} max={32767} required defaultValue={item?.position ?? 0} error={errors.position} />
+      </div>
+      {isLeader ? (
+        <>
+          <Field label="Jabatan" name="role" maxLength={100} required defaultValue={item?.role} error={errors.role} />
+          <Field label="Periode" name="period" maxLength={100} defaultValue={item?.period} error={errors.period} />
+          <Field label="Catatan" name="note" maxLength={255} defaultValue={item?.note} error={errors.note} />
+        </>
+      ) : (
+        <>
+          <Field label="Ringkasan" name="summary" required multiline defaultValue={item?.summary} error={errors.summary} />
+          <Field label="Deskripsi" name="description" multiline defaultValue={item?.description} error={errors.description} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Ketua" name="chair" maxLength={150} defaultValue={item?.chair} error={errors.chair} />
+            <Field label="Sekretaris" name="secretary" maxLength={150} defaultValue={item?.secretary} error={errors.secretary} />
+          </div>
+          <Field label="Anggota (satu nama per baris)" name="members" multiline defaultValue={item?.members.join('\n')} error={errors.members} />
+          <Field label="Kegiatan (satu kegiatan per baris)" name="activities" multiline defaultValue={item?.activities.join('\n')} error={errors.activities} />
+        </>
+      )}
+      {image && (
+        <div className="grid gap-2">
+          <img src={image} alt="Foto saat ini" className="max-h-36 max-w-full justify-self-start rounded-lg object-contain" />
+          <label className="flex items-center gap-2 text-xs">
+            <input name="removeImage" type="checkbox" /> Hapus foto saat ini
+          </label>
+        </div>
+      )}
+      <Field label="Foto (JPG, PNG, WebP · maksimal 1 MB)" name="file" type="file" accept="image/jpeg,image/png,image/webp" error={errors.file} />
+      <label className="flex items-center gap-2 text-xs">
+        <input name="featured" type="checkbox" defaultChecked={item?.featured} /> Tampilkan di beranda
+      </label>
+    </>
+  )
+}
+
 function Editor({ module, item, save }) {
   const { organization } = useProfile()
   const [errors, setErrors] = useState({})
@@ -403,6 +463,9 @@ function Editor({ module, item, save }) {
   const isNews = module === 'berita'
   const isAgenda = module === 'agenda'
   const isDocument = module === 'dokumen'
+  const isLeader = module === 'struktur'
+  const isProgram = module === 'majelis-lembaga'
+  const isStructure = isLeader || isProgram
   const heading = `${item ? 'Ubah' : 'Tambah'} ${formHeading[module]}`
 
   async function submit(event) {
@@ -414,13 +477,16 @@ function Editor({ module, item, save }) {
     const file = raw.get('file')
     const uploading = Boolean(file?.size)
     const issues = {}
-    if (!text('title')) issues.title = 'Masukkan judul.'
+    if (!isStructure && !text('title')) issues.title = 'Masukkan judul.'
+    if (isStructure && !text('name')) issues.name = 'Masukkan nama.'
+    if (isLeader && !text('role')) issues.role = 'Masukkan jabatan.'
+    if (isProgram && !text('summary')) issues.summary = 'Masukkan ringkasan.'
     if (isNews && !text('summary')) issues.summary = 'Masukkan ringkasan berita.'
     if (isNews && !text('body')) issues.body = 'Masukkan isi berita.'
     if (isAgenda && !text('date')) issues.date = 'Pilih tanggal kegiatan.'
     if (isDocument && !item && !uploading) issues.file = 'Pilih berkas PDF atau TXT.'
     if (uploading && file.size > maxFileSize) issues.file = 'Ukuran berkas maksimal 1 MB.'
-    if (uploading && isNews && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+    if (uploading && (isNews || isStructure) && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
       issues.file = 'Gunakan gambar JPG, PNG, atau WebP.'
     if (uploading && isDocument && !['application/pdf', 'text/plain'].includes(file.type))
       issues.file = 'Gunakan berkas PDF atau TXT.'
@@ -431,7 +497,21 @@ function Editor({ module, item, save }) {
     }
     setSaving(true)
     try {
-      const result = { id: item?.id, title: text('title') }
+      const result = { id: item?.id }
+      if (!isStructure) result.title = text('title')
+      if (isStructure) {
+        const imageField = isLeader ? 'photo' : 'image'
+        const fields = isLeader
+          ? ['section', 'role', 'period', 'note']
+          : ['group', 'summary', 'description', 'chair', 'secretary', 'members', 'activities']
+        Object.assign(result, {
+          name: text('name'),
+          position: text('position'),
+          featured: raw.has('featured'),
+          ...Object.fromEntries(fields.map((field) => [field, text(field)])),
+        })
+        if (uploading || raw.has('removeImage')) result[imageField] = uploading ? file : ''
+      }
       if (isNews)
         Object.assign(result, {
           date: text('date') || todayDate(),
@@ -457,8 +537,13 @@ function Editor({ module, item, save }) {
         })
       await save(result)
       navigate(`/kelola/${module}`)
-    } catch {
-      setErrors({ storage: 'Konten belum tersimpan. Periksa isian, berkas, dan koneksi server.' })
+    } catch (error) {
+      const fields = Object.fromEntries(Object.entries(error.fields || {}).filter(([, value]) => Array.isArray(value)))
+      setErrors({
+        ...Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.join(' ')])),
+        ...(fields.photo || fields.image ? { file: (fields.photo || fields.image).join(' ') } : {}),
+        storage: error.fields?.detail || 'Konten belum tersimpan. Periksa isian, berkas, dan koneksi server.',
+      })
       setSaving(false)
     }
   }
@@ -478,14 +563,14 @@ function Editor({ module, item, save }) {
             {errors.storage}
           </p>
         )}
-        <Field
+        {isStructure ? <StructureFields item={item} isLeader={isLeader} errors={errors} /> : <Field
           label="Judul"
           name="title"
           required
           maxLength={150}
           defaultValue={item?.title}
           error={errors.title}
-        />
+        />}
         {isNews && (
           <>
             <Field
@@ -565,7 +650,7 @@ function Editor({ module, item, save }) {
             <Field label="Lokasi" name="location" maxLength={180} defaultValue={item?.location} />
           </div>
         )}
-        {!isNews && (
+        {(isAgenda || isDocument) && (
           <Field
             label="Keterangan"
             name="description"
@@ -603,7 +688,7 @@ function Editor({ module, item, save }) {
 
 export function AdminEditor({ module, items, save }) {
   const { id } = useParams()
-  const item = items.find((value) => !value.generated && value.id === id)
+  const item = items.find((value) => !value.generated && String(value.id) === id)
   if (id && !item)
     return (
       <>
