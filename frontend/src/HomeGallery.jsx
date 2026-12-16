@@ -1,26 +1,18 @@
 import { useEffect, useState } from 'react'
-import logoPrm from './assets/logoprm.jpeg'
 
 export default function HomeGallery({ organization, heroNews }) {
   const [selected, setSelected] = useState(0)
   const [hovered, setHovered] = useState(false)
-  const slides = [{
-    image: organization.hero || logoPrm,
-    alt: `Logo ${organization.shortName}`,
-    label: 'Logo',
-  }]
-  if (heroNews?.image) {
-    slides.push({ image: heroNews.image, alt: heroNews.imageAlt || heroNews.title, label: 'Ikhwan' })
-  }
-  if (heroNews?.secondaryImage) {
-    slides.push({
-      image: heroNews.secondaryImage,
+  const slides = [
+    { image: organization.hero, alt: `Logo ${organization.shortName}`, label: 'Logo' },
+    { image: heroNews?.image, alt: heroNews?.imageAlt || heroNews?.title, label: 'Ikhwan' },
+    {
+      image: heroNews?.secondaryImage,
       alt: 'Foto bersama peserta akhwat Upgrading PRA Langenharjo',
       label: 'Akhwat',
-    })
-  }
+    },
+  ].filter(({ image }) => image)
   const count = slides.length
-  const active = selected % count
 
   useEffect(() => {
     if (count < 2 || hovered) return
@@ -30,6 +22,9 @@ export default function HomeGallery({ organization, heroNews }) {
     }, 5000)
     return () => window.clearInterval(timer)
   }, [count, hovered])
+
+  if (!count) return null
+  const active = selected % count
 
   return (
     <figure
@@ -46,7 +41,7 @@ export default function HomeGallery({ organization, heroNews }) {
             alt={alt}
             aria-hidden={index !== active}
             fetchPriority={index === 0 ? 'high' : 'auto'}
-            className={`absolute inset-0 size-full object-contain motion-safe:transition-opacity motion-safe:duration-700 ${index === 0 ? 'p-4 mix-blend-multiply sm:p-6' : ''} ${index === active ? 'opacity-100' : 'opacity-0'}`}
+            className={`absolute inset-0 size-full object-contain motion-safe:transition-opacity motion-safe:duration-700 ${label === 'Logo' ? 'p-4 mix-blend-multiply sm:p-6' : ''} ${index === active ? 'opacity-100' : 'opacity-0'}`}
           />
         ))}
       </div>
