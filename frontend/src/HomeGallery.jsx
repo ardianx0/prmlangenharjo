@@ -29,7 +29,7 @@ export default function HomeGallery({ organization, heroNews }) {
   return (
     <figure
       aria-label="Galeri beranda"
-      className="overflow-hidden rounded-2xl border border-line bg-white shadow-card"
+      className="home-card overflow-hidden rounded-2xl border border-line bg-white shadow-card"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >

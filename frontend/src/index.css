@@ -64,6 +64,12 @@
   .panel {
     @apply rounded-xl border border-line bg-white shadow-card;
   }
+  .home-page :is(.panel, .home-card) {
+    @apply transition-[border-color,box-shadow,translate] hover:border-navy/35 hover:shadow-lg focus-within:border-navy/35 motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none;
+  }
+  .home-page .action {
+    @apply motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none;
+  }
   .portal-loading-bar {
     @apply mx-auto;
   }
@@ -90,14 +96,5 @@
   }
   .field {
     @apply block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-ink placeholder:text-slate-500 focus:border-green focus:outline-2 focus:outline-offset-0 focus:outline-green aria-invalid:border-red-600;
-  }
-  .prose-local {
-    @apply grid gap-8 text-sm leading-7 text-muted;
-  }
-  .prose-local h2 {
-    @apply mb-3 text-2xl leading-tight text-ink;
-  }
-  .prose-local ol {
-    @apply list-decimal space-y-2 pl-5;
   }
 }

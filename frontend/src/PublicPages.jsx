@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useProfile } from './profile'
 import HomeGallery from './HomeGallery'
 import { Action, Empty, Field, Icon, IconTile, PageHeading, PageMeta, SectionTitle } from './ui'
@@ -172,7 +172,7 @@ export function Home({ news, events, documents }) {
     : metrics
   const nextEvents = splitEvents(events).upcoming.slice(0, 3)
   return (
-    <>
+    <div className="home-page">
       <PageMeta
         title="Beranda"
         description={`Profil, program kerja, berita, dan agenda ${organization.name}, ${organization.location}.`}
@@ -245,7 +245,7 @@ export function Home({ news, events, documents }) {
               <Link
                 to={item.to}
                 key={item.to}
-                className="panel flex flex-col items-start gap-2.5 p-5 transition hover:-translate-y-0.5 hover:border-navy/35 sm:p-6"
+                className="panel flex flex-col items-start gap-2.5 p-5 sm:p-6"
               >
                 <IconTile name={item.icon} green={i % 2 === 1} />
                 <span className="mt-1 text-[10px] font-semibold tracking-wide text-muted uppercase">
@@ -360,12 +360,19 @@ export function Home({ news, events, documents }) {
           </div>
         </div>
       </section>
-    </>
+    </div>
   )
 }
 
 export function Profile() {
   const { organization, leadership } = useProfile()
+  const { hash } = useLocation()
+  const sections = [
+    ['tentang', 'Tentang', 'building'], ['sejarah', 'Sejarah', 'calendar'], ['visi', 'Visi', 'book'],
+    ['misi', 'Misi', 'shield'], ['pengurus', 'Pengurus', 'people'],
+  ]
+  const active = sections.find(([id]) => hash === `#${id}`)?.[0] || 'tentang'
+  const card = 'panel scroll-mt-14 p-5 sm:p-8 lg:scroll-mt-0'
   return (
     <>
       <PageHeading
@@ -373,56 +380,62 @@ export function Profile() {
         eyebrow="Mengenal persyarikatan"
         description={`Sejarah, visi dan misi, serta kepengurusan Muhammadiyah di Desa ${organization.village}.`}
       />
-      <section className="shell section-space grid items-start gap-7 lg:grid-cols-[230px_1fr] lg:gap-12">
-        <nav
-          aria-label="Bagian profil"
-          className="grid gap-1 rounded-xl border border-line bg-tint p-4 lg:sticky lg:top-24"
-        >
-          <span className="eyebrow px-2 pb-1">Dalam halaman ini</span>
-          {['Tentang', 'Sejarah', 'Visi', 'Misi', 'Pengurus'].map((label) => (
-            <a
-              key={label}
-              href={`#${label.toLowerCase()}`}
-              className="rounded-lg px-2 py-2 text-xs font-semibold text-navy hover:bg-chip"
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
-        <div className="prose-local min-w-0">
-          <section id="tentang">
-            <h2>{organization.name}</h2>
-            <p>{organization.about}</p>
-          </section>
-          <section id="sejarah">
-            <h2>Sejarah</h2>
-            <p>{organization.history}</p>
-          </section>
-          <section id="visi">
-            <h2>Visi</h2>
-            <p>{organization.vision}</p>
-          </section>
-          <section id="misi">
-            <h2>Misi</h2>
-            <ol>
-              {organization.mission.map((mission) => (
-                <li key={mission}>{mission}</li>
-              ))}
-            </ol>
-          </section>
-          <section id="pengurus">
-            <h2>Susunan pengurus</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {leadership.map((leader) => (
-                <LeaderCard key={leader.id} leader={leader} primary={leader.section === 'chair'} />
-              ))}
-            </div>
-            <Action to="/pimpinan" variant="soft" icon="branches" className="mt-4">
-              Lihat struktur lengkap
-            </Action>
-          </section>
+      <div className="bg-paper">
+        <div className="shell section-space grid items-start gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:gap-12">
+          <nav
+            aria-label="Bagian profil"
+            className="panel sticky top-[4.75rem] z-20 flex min-w-0 gap-1 overflow-x-auto p-1.5 lg:top-24 lg:grid lg:p-2"
+          >
+            {sections.map(([id, label, icon]) => (
+              <Link
+                key={id}
+                to={`#${id}`}
+                state={{ smoothAnchor: true }}
+                aria-current={active === id ? 'location' : undefined}
+                className="inline-flex min-h-11 flex-1 shrink-0 items-center justify-center gap-2 rounded-lg px-2 text-xs font-bold text-navy transition-colors hover:bg-tint focus-visible:outline-offset-[-2px] aria-[current=location]:bg-navy aria-[current=location]:text-white sm:px-3 lg:justify-start lg:text-sm"
+              >
+                <Icon name={icon} className="hidden size-4 sm:block" />
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <div className="grid min-w-0 gap-5 sm:gap-6">
+            <section id="tentang" className={card}>
+              <h2 className="text-2xl text-navy sm:text-3xl">{organization.name}</h2>
+              <p className="mt-4 max-w-prose text-base leading-8 text-muted">{organization.about}</p>
+            </section>
+            <section id="sejarah" className={card}>
+              <h2 className="text-2xl text-navy">Sejarah</h2>
+              <p className="mt-4 max-w-prose text-base leading-8 text-muted">{organization.history}</p>
+            </section>
+            <section id="visi" className="identity scroll-mt-14 rounded-xl p-5 text-white sm:p-8 lg:scroll-mt-0">
+              <h2 className="text-xl sm:text-2xl">Visi</h2>
+              <p className="mt-3 max-w-[34ch] text-xl leading-snug font-semibold text-balance sm:text-[28px]">{organization.vision}</p>
+            </section>
+            <section id="misi" className={card}>
+              <h2 className="text-2xl text-navy">Misi</h2>
+              <ol className="mt-4 list-decimal divide-y divide-line pl-6 text-base leading-7 text-muted marker:font-bold marker:text-green">
+                {organization.mission.map((mission) => (
+                  <li key={mission} className="py-3 pl-2 first:pt-0 last:pb-0">{mission}</li>
+                ))}
+              </ol>
+            </section>
+            <section id="pengurus" className={card}>
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-2xl text-navy">Susunan pengurus</h2>
+                <Action to="/pimpinan" variant="soft" icon="branches">
+                  Lihat struktur lengkap
+                </Action>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {leadership.map((leader) => (
+                  <LeaderCard key={leader.id} leader={leader} primary={leader.section === 'chair'} />
+                ))}
+              </div>
+            </section>
+          </div>
         </div>
-      </section>
+      </div>
     </>
   )
 }
@@ -950,8 +963,33 @@ export function Contact({ addMessage }) {
         description={`Informasi sekretariat dan formulir kontak ${organization.shortName}.`}
       />
       <section className="shell section-space">
-        <div className="grid items-start gap-5 rounded-xl bg-tint p-3 min-[480px]:p-5 lg:grid-cols-[1.25fr_1fr] lg:p-8">
-          <form noValidate onSubmit={submit} className="panel grid gap-4 p-4 sm:p-6">
+        <div className="grid gap-5 rounded-xl bg-tint p-3 min-[480px]:p-5 lg:grid-cols-[1fr_1.1fr] lg:p-8">
+          <aside className="panel flex min-w-0 flex-col p-4 sm:p-6">
+            <IconTile name="location" green />
+            <h2 className="mt-3 text-xl">Sekretariat {organization.shortName}</h2>
+            <address className="mt-3 text-sm text-muted not-italic">{organization.address}</address>
+            {organization.phone && <p>{organization.phone}</p>}
+            {organization.email && <p>{organization.email}</p>}
+            <div className="mt-5 rounded-lg bg-tint p-3 text-xs text-muted">
+              <strong className="block text-ink">Jam layanan</strong>{organization.hours || 'Informasi jam layanan belum tersedia.'}
+            </div>
+            {organization.address && (
+              <div className="mt-5 flex grow flex-col items-start">
+                <iframe
+                  title={`Peta sekretariat ${organization.shortName}`}
+                  src={`https://maps.google.com/maps?q=${mapQuery}&output=embed`}
+                  className="min-h-64 w-full grow rounded-lg border border-line"
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+                <a className="text-action mt-3" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noreferrer">
+                  Buka di Google Maps <Icon name="external" />
+                </a>
+              </div>
+            )}
+          </aside>
+          <form noValidate onSubmit={submit} className="panel grid min-w-0 content-start gap-4 p-4 sm:p-6">
             <div>
               <h2 className="text-xl">Kirim pesan</h2>
               <p className="mt-1 text-xs text-muted">
@@ -991,31 +1029,6 @@ export function Contact({ addMessage }) {
               {sending ? 'Mengirim…' : 'Kirim pesan'}
             </Action>
           </form>
-          <aside className="panel p-4 sm:p-6">
-            <IconTile name="location" green />
-            <h2 className="mt-3 text-xl">Sekretariat {organization.shortName}</h2>
-            <address className="mt-3 text-sm text-muted not-italic">{organization.address}</address>
-            {organization.phone && <p>{organization.phone}</p>}
-            {organization.email && <p>{organization.email}</p>}
-            <div className="mt-5 rounded-lg bg-tint p-3 text-xs text-muted">
-              <strong className="block text-ink">Jam layanan</strong>{organization.hours || 'Informasi jam layanan belum tersedia.'}
-            </div>
-            {organization.address && (
-              <div className="mt-5">
-                <iframe
-                  title={`Peta sekretariat ${organization.shortName}`}
-                  src={`https://maps.google.com/maps?q=${mapQuery}&output=embed`}
-                  className="h-64 w-full rounded-lg border border-line"
-                  loading="lazy"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
-                />
-                <a className="text-action mt-3" href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noreferrer">
-                  Buka di Google Maps <Icon name="external" />
-                </a>
-              </div>
-            )}
-          </aside>
         </div>
       </section>
     </>

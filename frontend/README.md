@@ -28,5 +28,5 @@ Gunakan `npm run lint` dan `npm run build` untuk memeriksa frontend. Untuk hosti
 | Pimpinan, majelis, dan lembaga | `PROFIL PRM LANGENHARJO.pdf`, hlm. 1–3 |
 | Program kerja dan jadwal kajian rutin | `PROFIL PRM LANGENHARJO.pdf`, hlm. 3–4 |
 | Tata letak portal dan panel pengurus | Folder referensi `Django-Project-PCM-Laweyan-Group-H-main`, khususnya `templates/` dan tema di `static/website/`. Implementasi UI ditulis ulang dengan React dan Tailwind. |
-| Logo Muhammadiyah | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Muhammadiyah.svg) melalui aset referensi, CC BY-SA 4.0 |
+| Logo Muhammadiyah | K. H. Siradj Dahlan, vektor oleh Hibensis, melalui [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Muhammadiyah.svg), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Logo dan foto galeri beranda | Neon Object Storage `uploads` melalui API profil |

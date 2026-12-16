@@ -283,30 +283,11 @@ function Footer() {
             </Link>
           </div>
         </div>
-        <div className="border-t border-white/30 py-5 text-[11px] text-white/90">
-          <p>
-            Website ini dibuat untuk tugas kuliah Pemrograman Web berbasis Framework dan berstatus proyek
-            mahasiswa.
-          </p>
-          <p className="mt-2">
-            Logo Muhammadiyah oleh K. H. Siradj Dahlan, vektor oleh Hibensis, via{' '}
-            <a className="underline" href="https://commons.wikimedia.org/wiki/File:Muhammadiyah.svg">
-              Wikimedia Commons
-            </a>
-            , lisensi{' '}
-            <a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/">
-              CC BY-SA 4.0
-            </a>
-            .
-          </p>
-          <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-white/30 pt-4">
-            <span>
-              © {new Date().getFullYear()} {organization.shortName}
-            </span>
-            <a href="#top" className="hover:underline">
-              Kembali ke atas ↑
-            </a>
-          </div>
+        <div className="flex flex-wrap justify-between gap-2 border-t border-white/30 py-5 text-[11px] text-white/90">
+          <span>© {new Date().getFullYear()} {organization.shortName}</span>
+          <a href="#top" className="hover:underline">
+            Kembali ke atas ↑
+          </a>
         </div>
       </div>
     </footer>
@@ -326,15 +307,20 @@ export function PublicLayout({ children }) {
 }
 
 export function RoutePosition() {
-  const { pathname, hash } = useLocation()
+  const { pathname, hash, key, state } = useLocation()
+  const anchorNavigation = hash ? key : null
+  const smoothAnchor = Boolean(state?.smoothAnchor)
   useEffect(() => {
     if (hash) {
-      document.getElementById(hash.slice(1))?.scrollIntoView()
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      document.getElementById(hash.slice(1))?.scrollIntoView({
+        behavior: smoothAnchor && !reducedMotion ? 'smooth' : 'auto',
+      })
     } else {
       window.scrollTo(0, 0)
       document.getElementById('main')?.focus({ preventScroll: true })
     }
-  }, [pathname, hash])
+  }, [pathname, hash, anchorNavigation, smoothAnchor])
   return null
 }
 
