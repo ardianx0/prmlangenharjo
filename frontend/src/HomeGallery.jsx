@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './ui'
 
-const galleryArrow = 'absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-navy/85 text-white shadow-md hover:bg-navy focus-visible:outline-white'
+const galleryArrow = 'absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-navy/45 text-white shadow-sm hover:bg-navy/65 focus-visible:bg-navy/65 focus-visible:opacity-100 focus-visible:outline-white motion-safe:transition-[background-color,opacity] [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 group-hover/gallery:pointer-events-auto group-hover/gallery:opacity-100'
 
 export default function HomeGallery({ organization, heroNews }) {
   const [selected, setSelected] = useState(0)
@@ -36,7 +36,7 @@ export default function HomeGallery({ organization, heroNews }) {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-linear-to-b from-white from-30% to-[#eaf1fc]">
+      <div className="group/gallery relative aspect-[4/3] overflow-hidden bg-linear-to-b from-white from-30% to-[#eaf1fc]">
         {slides.map(({ image, alt, label }, index) => (
           <img
             key={label}
