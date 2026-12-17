@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { Icon } from './ui'
+
+const galleryArrow = 'absolute top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-navy/85 text-white shadow-md hover:bg-navy focus-visible:outline-white'
 
 export default function HomeGallery({ organization, heroNews }) {
   const [selected, setSelected] = useState(0)
@@ -41,9 +44,29 @@ export default function HomeGallery({ organization, heroNews }) {
             alt={alt}
             aria-hidden={index !== active}
             fetchPriority={index === 0 ? 'high' : 'auto'}
-            className={`absolute inset-0 size-full object-contain motion-safe:transition-opacity motion-safe:duration-700 ${label === 'Logo' ? 'p-4 mix-blend-multiply sm:p-6' : ''} ${index === active ? 'opacity-100' : 'opacity-0'}`}
+            className={`absolute inset-0 size-full motion-safe:transition-opacity motion-safe:duration-700 ${label === 'Logo' ? 'object-contain p-4 mix-blend-multiply sm:p-6' : 'object-cover'} ${index === active ? 'opacity-100' : 'opacity-0'}`}
           />
         ))}
+        {count > 1 && (
+          <>
+            <button
+              type="button"
+              aria-label="Gambar sebelumnya"
+              className={`${galleryArrow} left-3`}
+              onClick={() => setSelected((current) => (current + count - 1) % count)}
+            >
+              <Icon className="size-5 rotate-180" />
+            </button>
+            <button
+              type="button"
+              aria-label="Gambar berikutnya"
+              className={`${galleryArrow} right-3`}
+              onClick={() => setSelected((current) => (current + 1) % count)}
+            >
+              <Icon className="size-5" />
+            </button>
+          </>
+        )}
       </div>
     </figure>
   )
