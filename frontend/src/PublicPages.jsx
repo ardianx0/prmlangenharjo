@@ -138,7 +138,7 @@ function exploreLinks(organization, services, focus) {
     },
     {
       to: '/pimpinan',
-      icon: 'people',
+      icon: 'branches',
       label: 'Struktur organisasi',
       title: 'Amanah Kepemimpinan',
       description: `Susunan pengurus, majelis, dan lembaga pada periode ${organization.period}.`,
@@ -146,7 +146,7 @@ function exploreLinks(organization, services, focus) {
     },
     {
       to: '/layanan',
-      icon: 'branches',
+      icon: 'clipboard',
       label: 'Program kerja',
       title: 'Dekat dengan Warga',
       description: `Jelajahi ${services.length} program kerja ${organization.shortName}.`,
@@ -163,7 +163,7 @@ function exploreLinks(organization, services, focus) {
   ]
 }
 
-export function Home({ news, events, documents }) {
+export function Home({ news, events }) {
   const { organization, leadership, services, focus, heroNews } = useProfile()
   const metrics = [
     [services.filter(({ group }) => group === 'Majelis').length, 'Majelis', 'Bidang kerja persyarikatan'],
@@ -199,10 +199,10 @@ export function Home({ news, events, documents }) {
               </Action>
             </div>
             <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted sm:mt-7">
-              <span className="inline-flex items-center gap-1.5">
+              <Link to="/kontak" className="inline-flex items-center gap-1.5 hover:text-green hover:underline">
                 <Icon name="location" className="size-4 text-green" />
                 {organization.location}
-              </span>
+              </Link>
               <span className="inline-flex items-center gap-1.5">
                 <Icon name="people" className="size-4 text-green" />
                 {organization.period}
@@ -335,28 +335,19 @@ export function Home({ news, events, documents }) {
         </div>
       </section>
       <section className="shell section-space">
-        <div className="grid items-center gap-6 rounded-xl border-t-4 border-green bg-tint p-5 sm:p-8 lg:grid-cols-[1.5fr_1fr] lg:p-10">
-          <div>
-            <p className="eyebrow mb-2">Pusat dokumen dan informasi</p>
-            <h2 className="text-2xl leading-tight sm:text-3xl">Dokumen publik dan layanan kontak</h2>
-            <p className="mt-3 text-sm text-muted">
-              Unduh dokumen publik atau lihat informasi sekretariat {organization.shortName}.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Action to="/unduhan" icon="download">
-                Pusat unduhan
-              </Action>
-              <Action to="/kontak" variant="outline" icon="mail">
-                Hubungi kami
-              </Action>
-            </div>
-          </div>
-          <div className="panel flex items-center gap-4 p-5">
-            <IconTile name="download" />
-            <div>
-              <strong className="block text-3xl text-navy">{documents.length}</strong>
-              <p className="text-xs font-semibold text-muted">Dokumen tersedia</p>
-            </div>
+        <div className="rounded-xl border-t-4 border-green bg-tint p-5 sm:p-8 lg:p-10">
+          <p className="eyebrow mb-2">Pusat dokumen dan informasi</p>
+          <h2 className="text-2xl leading-tight sm:text-3xl">Dokumen publik dan layanan kontak</h2>
+          <p className="mt-3 text-sm text-muted">
+            Unduh dokumen publik atau lihat informasi sekretariat {organization.shortName}.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Action to="/unduhan" icon="download">
+              Pusat unduhan
+            </Action>
+            <Action to="/kontak" variant="outline" icon="mail">
+              Hubungi kami
+            </Action>
           </div>
         </div>
       </section>
@@ -485,29 +476,36 @@ export function Leaders() {
             ))}
           </div>
           <h2 className="mt-10 mb-4 text-2xl">Majelis dan lembaga</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3">
             {services.map((service) => (
-              <details key={service.slug} className="panel p-4">
-                <summary className="font-bold text-navy">
-                  {service.group} {service.name}
+              <details key={service.slug} className="panel group open:border-navy/25">
+                <summary className="flex list-none items-center gap-3 rounded-xl px-4 py-3 text-navy hover:bg-tint group-open:rounded-b-none group-open:bg-tint sm:px-5 [&::-webkit-details-marker]:hidden">
+                  <IconTile name={service.icon} green={service.group === 'Lembaga'} />
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    <span className="eyebrow">{service.group}</span>
+                    <span className="block text-base font-bold leading-snug">{service.name}</span>
+                  </span>
+                  <Icon name="chevronDown" className="size-5 group-open:rotate-180 motion-safe:transition-transform" />
                 </summary>
-                <dl className="mt-4 grid gap-3 text-sm">
-                  <div>
-                    <dt className="eyebrow">Ketua</dt>
-                    <dd>{service.chair}</dd>
-                  </div>
-                  <div>
-                    <dt className="eyebrow">Sekretaris</dt>
-                    <dd>{service.secretary}</dd>
-                  </div>
-                  <div>
-                    <dt className="eyebrow">Anggota</dt>
-                    <dd>{service.members.join(', ')}</dd>
-                  </div>
-                </dl>
-                <Link className="text-action mt-3" to={`/layanan/${service.slug}`}>
-                  Lihat program <Icon />
-                </Link>
+                <div className="border-t border-line px-4 py-4 sm:px-5">
+                  <dl className="grid gap-3 text-sm wrap-anywhere sm:grid-cols-2 lg:grid-cols-[1fr_1fr_2fr]">
+                    <div>
+                      <dt className="eyebrow">Ketua</dt>
+                      <dd>{service.chair || 'Belum dicantumkan'}</dd>
+                    </div>
+                    <div>
+                      <dt className="eyebrow">Sekretaris</dt>
+                      <dd>{service.secretary || 'Belum dicantumkan'}</dd>
+                    </div>
+                    <div className="sm:col-span-2 lg:col-span-1">
+                      <dt className="eyebrow">Anggota</dt>
+                      <dd>{service.members.join(', ') || 'Belum dicantumkan'}</dd>
+                    </div>
+                  </dl>
+                  <Link className="text-action mt-3" to={`/layanan/${service.slug}`}>
+                    Lihat program <Icon />
+                  </Link>
+                </div>
               </details>
             ))}
           </div>

@@ -152,7 +152,7 @@ function App() {
             </PublicLayout>
           }
         >
-          <Route index element={<Home news={data.news} events={data.agenda} documents={data.dokumen} />} />
+          <Route index element={<Home news={data.news} events={data.agenda} />} />
           <Route path="profil" element={<Profile />} />
           <Route path="pimpinan" element={<Leaders />} />
           <Route path="struktur" element={<Navigate to="/pimpinan" replace />} />

@@ -8,6 +8,8 @@ const icons = {
   people:
     'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 21v-2a4 4 0 0 0-3-3.87M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM16 3.13a4 4 0 0 1 0 7.75',
   branches: 'M9 2h6v6H9zM2 16h6v6H2zM16 16h6v6h-6zM12 8v4M5 16v-4h14v4',
+  clipboard: 'M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3M9 2h6v4H9zM8 11h8m-8 5h8',
+  chevronDown: 'm6 9 6 6 6-6',
   building: 'm3 8 9-5 9 5M3 21h18M5 11v7m5-7v7m4-7v7m5-7v7M3 8h18',
   news: 'M4 3h16v18H4zM8 7h8m-8 4h8m-8 4h3m-3 3h8',
   calendar: 'M3 5h18v16H3zM16 3v4M8 3v4M3 11h18m-13 4h2m4 0h2m-8 3h2',
@@ -283,14 +285,42 @@ function Footer() {
             </Link>
           </div>
         </div>
-        <div className="flex flex-wrap justify-between gap-2 border-t border-white/30 py-5 text-[11px] text-white/90">
-          <span>© {new Date().getFullYear()} {organization.shortName}</span>
-          <a href="#top" className="hover:underline">
-            Kembali ke atas ↑
-          </a>
+        <div className="border-t border-white/30 py-5 text-[11px] text-white/90">
+          © {new Date().getFullYear()} {organization.shortName}
         </div>
       </div>
     </footer>
+  )
+}
+
+function BackToTop() {
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const updateVisibility = () => setVisible(window.scrollY > 320)
+    window.addEventListener('scroll', updateVisibility, { passive: true })
+    updateVisibility()
+    return () => window.removeEventListener('scroll', updateVisibility)
+  }, [])
+
+  if (!visible) return null
+
+  function scrollToTop() {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById('main')?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' })
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label="Kembali ke atas"
+      title="Kembali ke atas"
+      onClick={scrollToTop}
+      className="fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 grid size-12 place-items-center rounded-full border border-white/50 bg-navy text-white shadow-lg hover:bg-green"
+    >
+      <Icon className="size-5 -rotate-90" />
+    </button>
   )
 }
 
@@ -302,6 +332,7 @@ export function PublicLayout({ children }) {
         {children}
       </main>
       <Footer />
+      <BackToTop />
     </>
   )
 }
