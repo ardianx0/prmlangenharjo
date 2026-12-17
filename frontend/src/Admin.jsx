@@ -113,7 +113,7 @@ export function Login({ signIn }) {
   )
 }
 
-export function AdminLayout({ signOut, unreadCount }) {
+export function AdminLayout({ signOut, unreadCount, children }) {
   const [pending, setPending] = useState(false)
 
   async function exit() {
@@ -177,7 +177,7 @@ export function AdminLayout({ signOut, unreadCount }) {
           </nav>
         </aside>
         <main id="main" tabIndex={-1} className="min-w-0 focus:outline-none">
-          <Outlet />
+          {children || <Outlet />}
         </main>
       </div>
     </div>

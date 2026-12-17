@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useProfile } from './profile'
 import HomeGallery from './HomeGallery'
-import { Action, Empty, Field, Icon, IconTile, PageHeading, PageMeta, SectionTitle } from './ui'
+import { Action, ContentStatus, Empty, Field, Icon, IconTile, PageHeading, PageMeta, SectionTitle } from './ui'
 import { formatDate, splitEvents } from './dates'
 import { publicRequest } from './api'
 
@@ -163,7 +163,7 @@ function exploreLinks(organization, services, focus) {
   ]
 }
 
-export function Home({ news, events }) {
+export function Home({ news, agenda }) {
   const { organization, leadership, services, focus, heroNews } = useProfile()
   const metrics = [
     [services.filter(({ group }) => group === 'Majelis').length, 'Majelis', 'Bidang kerja persyarikatan'],
@@ -173,7 +173,8 @@ export function Home({ news, events }) {
   const numbers = Array.isArray(organization.metrics) && organization.metrics.length === 3
     ? organization.metrics.map(({ value, label }) => [value, label])
     : metrics
-  const nextEvents = splitEvents(events).upcoming.slice(0, 3)
+  const articles = news.data?.results
+  const nextEvents = splitEvents(agenda.data || []).upcoming.slice(0, 3)
   return (
     <div className="home-page">
       <PageMeta
@@ -302,10 +303,10 @@ export function Home({ news, events }) {
                 Kabar persyarikatan terbaru
               </h3>
               <div className="grid gap-3">
-                {news === null ? (
-                  <p role="alert">Berita terbaru belum bisa dimuat. <Link className="text-action" to="/berita">Buka halaman berita</Link></p>
-                ) : news.length ? (
-                  news.slice(0, 3).map((article) => <NewsCard key={article.id} article={article} compact />)
+                {!articles ? (
+                  <ContentStatus label="berita terbaru" {...news} />
+                ) : articles.length ? (
+                  articles.slice(0, 3).map((article) => <NewsCard key={article.id} article={article} compact />)
                 ) : (
                   <Empty title="Belum ada berita terbit">
                     Kabar kegiatan akan muncul setelah diterbitkan.
@@ -319,7 +320,9 @@ export function Home({ news, events }) {
                 Agenda mendatang
               </h3>
               <div className="grid gap-3">
-                {nextEvents.length ? (
+                {!agenda.data ? (
+                  <ContentStatus label="agenda" {...agenda} />
+                ) : nextEvents.length ? (
                   nextEvents.map((event) => <EventCard key={event.id} event={event} />)
                 ) : (
                   <Empty icon="calendar" title="Belum ada agenda bertanggal">
@@ -825,9 +828,9 @@ export function NewsDetail({ news }) {
   )
 }
 
-export function Agenda({ events }) {
+export function Agenda({ agenda }) {
   const { organization, recurring } = useProfile()
-  const { upcoming, past } = splitEvents(events)
+  const { upcoming, past } = splitEvents(agenda.data || [])
   return (
     <>
       <PageHeading
@@ -840,7 +843,9 @@ export function Agenda({ events }) {
           <section id="mendatang">
             <SectionTitle title="Agenda mendatang" />
             <div className="grid gap-3">
-              {upcoming.length ? (
+              {!agenda.data ? (
+                <ContentStatus label="agenda" {...agenda} />
+              ) : upcoming.length ? (
                 upcoming.map((event) => <EventCard key={event.id} event={event} />)
               ) : (
                 <Empty icon="calendar" title="Belum ada agenda bertanggal">
@@ -880,7 +885,8 @@ export function Agenda({ events }) {
   )
 }
 
-export function Documents({ documents }) {
+export function Documents({ content }) {
+  const documents = content.data
   return (
     <>
       <PageHeading
@@ -890,8 +896,9 @@ export function Documents({ documents }) {
       />
       <section className={pageBody}>
         <div className="shell grid gap-3">
-          {documents.length === 0 && <Empty icon="download" title="Belum ada dokumen publik" />}
-          {documents.map((doc) => (
+          {!documents && <ContentStatus label="dokumen" {...content} />}
+          {documents?.length === 0 && <Empty icon="download" title="Belum ada dokumen publik" />}
+          {documents?.map((doc) => (
             <article
               className="panel flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6"
               key={doc.id}

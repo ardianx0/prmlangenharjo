@@ -1,5 +1,5 @@
 import { startTransition, useEffect, useState } from 'react'
-import { Navigate, Outlet, Route, Routes, useNavigate } from 'react-router'
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { AdminEditor, AdminLayout, AdminTable, Dashboard, Inbox, Login } from './Admin'
 import LoadingScreen from './LoadingScreen'
 import {
@@ -16,67 +16,85 @@ import {
   ProgramDetail,
   Programs,
 } from './PublicPages'
-import { PublicLayout, RoutePosition } from './ui'
+import { ContentStatus, PublicLayout, RoutePosition } from './ui'
 
 import { ProfileContext } from './profile'
-import { hasSession, login, logout, publicRequest, request, saveSession } from './api'
+import { usePortalContent } from './portalContent'
+import { hasSession, login, logout, request, saveSession } from './api'
 
 const editable = ['berita', 'agenda', 'dokumen', 'struktur', 'majelis-lembaga']
 const profileLists = { struktur: 'leadership', 'majelis-lembaga': 'services' }
 
-function contentItems(data, key) {
-  const profileKey = profileLists[key]
-  return profileKey ? data.profil[profileKey] : data[key]
-}
-
-function updateItems(data, key, items) {
-  const profileKey = profileLists[key]
-  if (!profileKey) return { ...data, [key]: items }
-
-  const profil = {
-    ...data.profil,
-    [profileKey]: items.toSorted((a, b) => a.position - b.position || a.id - b.id),
-  }
-  if (key === 'majelis-lembaga') {
-    const programSlugs = new Set(items.map((item) => item.slug))
-    profil.focus = profil.focus.map((item) => programSlugs.has(item.slug) ? item : { ...item, slug: null })
-  }
-  return { ...data, profil }
-}
-
-async function loadContent() {
-  const [profil, news, agenda, dokumen, berita, pesan] = await Promise.all([
-    publicRequest('profil'), publicRequest('berita'), publicRequest('agenda'), publicRequest('dokumen'),
-    hasSession() ? request('kelola/berita') : [],
-    hasSession() ? request('kelola/pesan') : [],
+async function loadAdminContent(token) {
+  const [berita, pesan] = await Promise.all([
+    request('kelola/berita', 'GET', undefined, token),
+    request('kelola/pesan', 'GET', undefined, token),
   ])
-  return { profil, news: news.results, agenda, dokumen, berita, pesan }
+  return { berita, pesan }
 }
 
 function App() {
   const navigate = useNavigate()
-  const [data, setData] = useState(null)
-  const [failed, setFailed] = useState(false)
+  const { pathname } = useLocation()
   const [signedIn, setSignedIn] = useState(hasSession)
+  const [adminData, setAdminData] = useState(null)
+  const [adminError, setAdminError] = useState(null)
+  const route = pathname.toLowerCase().replace(/\/+$/, '') || '/'
+  const adminPage = signedIn && (route === '/kelola' || route.startsWith('/kelola/'))
+  const profil = usePortalContent('profil', { cache: true })
+  const news = usePortalContent('berita', { cache: true, enabled: route === '/' || route.startsWith('/berita/') })
+  const agenda = usePortalContent('agenda', { cache: true, enabled: route === '/' || route === '/agenda' || adminPage })
+  const dokumen = usePortalContent('dokumen', { enabled: route === '/unduhan' || adminPage })
 
   useEffect(() => {
+    if (!adminPage || adminData || adminError) return
     let active = true
-    loadContent()
-      .then((result) => active && setData(result))
-      .catch(() => active && setFailed(true))
+    loadAdminContent()
+      .then((result) => active && setAdminData(result))
+      .catch((error) => active && setAdminError(error))
     return () => { active = false }
-  }, [])
+  }, [adminPage, adminData, adminError])
 
-  if (failed) {
-    return (
-      <p role="alert">
-        Gagal memuat data. <button onClick={() => window.location.reload()}>Coba lagi</button>
-      </p>
-    )
+  if (!profil.data) {
+    return profil.error
+      ? <div className="shell section-space"><ContentStatus label="profil" {...profil} /></div>
+      : <LoadingScreen />
   }
-  if (!data) return <LoadingScreen />
 
-  const unreadCount = data.pesan.filter((item) => !item.read).length
+  const data = { ...adminData, agenda: agenda.data, dokumen: dokumen.data }
+  const adminResources = [profil, agenda, dokumen, {
+    ready: Boolean(adminData),
+    error: adminError,
+    retry: () => setAdminError(null),
+  }]
+  const pendingAdmin = adminResources.find(({ error }) => error) || adminResources.find(({ ready }) => !ready)
+  const unreadCount = data.pesan?.filter((item) => !item.read).length ?? 0
+
+  function contentItems(key) {
+    const profileKey = profileLists[key]
+    return profileKey ? profil.data[profileKey] : data[key]
+  }
+
+  function updateItems(key, updater) {
+    const profileKey = profileLists[key]
+    if (profileKey) {
+      profil.update((current) => {
+        const items = updater(current[profileKey]).toSorted((a, b) => a.position - b.position || a.id - b.id)
+        const updated = { ...current, [profileKey]: items }
+        if (key === 'majelis-lembaga') {
+          const slugs = new Set(items.map((item) => item.slug))
+          updated.focus = current.focus.map((item) => slugs.has(item.slug) ? item : { ...item, slug: null })
+        }
+        return updated
+      })
+    } else if (key === 'agenda') {
+      agenda.update(updater)
+    } else if (key === 'dokumen') {
+      dokumen.update(updater)
+    } else {
+      setAdminData((current) => current && { ...current, [key]: updater(current[key]) })
+    }
+  }
 
   async function saveItem(key, item) {
     const form = new FormData()
@@ -92,36 +110,26 @@ function App() {
         saved[field] = saved[field].split('\n').map((line) => line.trim()).filter(Boolean)
       }
     }
-    setData((current) => {
-      const items = contentItems(current, key)
-      return updateItems(current, key, item.id
-        ? items.map((entry) => entry.id === saved.id ? saved : entry)
-        : [saved, ...items])
-    })
-    if (key === 'berita') refreshPublicNews()
+    updateItems(key, (items) => item.id
+      ? items.map((entry) => entry.id === saved.id ? saved : entry)
+      : [saved, ...items])
+    if (key === 'berita') news.invalidate()
   }
 
   async function removeItem(key, id) {
     const path = key === 'dokumen' ? key : `kelola/${key}`
     await request(`${path}/${id}`, 'DELETE')
-    setData((current) => updateItems(current, key, contentItems(current, key).filter((item) => item.id !== id)))
-    if (key === 'berita') refreshPublicNews()
-  }
-
-  function refreshPublicNews() {
-    publicRequest('berita')
-      .then(({ results }) => setData((current) => ({ ...current, news: results })))
-      .catch(() => setData((current) => ({ ...current, news: null })))
+    if (!hasSession()) return
+    updateItems(key, (items) => items.filter((item) => item.id !== id))
+    if (key === 'berita') news.invalidate()
   }
 
   async function signIn(credentials) {
     const token = await login(credentials)
-    const [berita, pesan] = await Promise.all([
-      request('kelola/berita', 'GET', undefined, token),
-      request('kelola/pesan', 'GET', undefined, token),
-    ])
+    const result = await loadAdminContent(token)
     saveSession(token)
-    setData((current) => ({ ...current, berita, pesan }))
+    setAdminError(null)
+    setAdminData(result)
     setSignedIn(true)
   }
 
@@ -129,13 +137,14 @@ function App() {
     await logout()
     startTransition(() => {
       navigate('/', { replace: true })
-      setData((current) => ({ ...current, berita: [], pesan: [] }))
+      setAdminData(null)
+      setAdminError(null)
       setSignedIn(false)
     })
   }
 
   return (
-    <ProfileContext.Provider value={data.profil}>
+    <ProfileContext.Provider value={profil.data}>
       <a
         href="#main"
         id="top"
@@ -152,7 +161,7 @@ function App() {
             </PublicLayout>
           }
         >
-          <Route index element={<Home news={data.news} events={data.agenda} />} />
+          <Route index element={<Home news={news} agenda={agenda} />} />
           <Route path="profil" element={<Profile />} />
           <Route path="pimpinan" element={<Leaders />} />
           <Route path="struktur" element={<Navigate to="/pimpinan" replace />} />
@@ -161,9 +170,9 @@ function App() {
           <Route path="layanan/:slug" element={<ProgramDetail />} />
           <Route path="amal-usaha" element={<Enterprises />} />
           <Route path="berita" element={<News />} />
-          <Route path="berita/:slug" element={<NewsDetail news={data.news || []} />} />
-          <Route path="agenda" element={<Agenda events={data.agenda} />} />
-          <Route path="unduhan" element={<Documents documents={data.dokumen} />} />
+          <Route path="berita/:slug" element={<NewsDetail news={news.data?.results || []} />} />
+          <Route path="agenda" element={<Agenda agenda={agenda} />} />
+          <Route path="unduhan" element={<Documents content={dokumen} />} />
           <Route path="kontak" element={<Contact addMessage={(message) => saveItem('pesan', message)} />} />
           <Route path="*" element={<NotFound />} />
         </Route>
@@ -175,7 +184,9 @@ function App() {
           path="kelola"
           element={
             signedIn ? (
-              <AdminLayout signOut={signOut} unreadCount={unreadCount} />
+              <AdminLayout signOut={signOut} unreadCount={unreadCount}>
+                {pendingAdmin && <ContentStatus label="data pengurus" {...pendingAdmin} />}
+              </AdminLayout>
             ) : (
               <Navigate to="/masuk" replace />
             )
@@ -190,18 +201,18 @@ function App() {
                   <AdminTable
                     key={key}
                     module={key}
-                    items={contentItems(data, key)}
+                    items={contentItems(key)}
                     remove={(id) => removeItem(key, id)}
                   />
                 }
               />
               <Route
                 path="baru"
-                element={<AdminEditor module={key} items={contentItems(data, key)} save={(item) => saveItem(key, item)} />}
+                element={<AdminEditor module={key} items={contentItems(key)} save={(item) => saveItem(key, item)} />}
               />
               <Route
                 path=":id"
-                element={<AdminEditor module={key} items={contentItems(data, key)} save={(item) => saveItem(key, item)} />}
+                element={<AdminEditor module={key} items={contentItems(key)} save={(item) => saveItem(key, item)} />}
               />
             </Route>
           ))}

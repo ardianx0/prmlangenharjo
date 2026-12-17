@@ -147,6 +147,16 @@ export function Empty({ icon = 'news', title, children }) {
   )
 }
 
+export function ContentStatus({ label, error, retry }) {
+  if (!error) return <p role="status" className="panel p-4 text-muted">Memuat {label}…</p>
+  return (
+    <p role="alert" className="panel p-4">
+      {label[0].toUpperCase()}{label.slice(1)} belum bisa dimuat.{' '}
+      <button type="button" className="text-action" onClick={retry}>Coba lagi</button>
+    </p>
+  )
+}
+
 export function Brand({ admin = false }) {
   const { organization } = useProfile()
   return (
