@@ -42,9 +42,23 @@ function App() {
   const route = pathname.toLowerCase().replace(/\/+$/, '') || '/'
   const adminPage = signedIn && (route === '/kelola' || route.startsWith('/kelola/'))
   const profil = usePortalContent('profil', { cache: true })
-  const news = usePortalContent('berita', { cache: true, enabled: route === '/' || route.startsWith('/berita/') })
-  const agenda = usePortalContent('agenda', { cache: true, enabled: route === '/' || route === '/agenda' || adminPage })
-  const dokumen = usePortalContent('dokumen', { enabled: route === '/unduhan' || adminPage })
+  const [prefetch, setPrefetch] = useState(false)
+  const homeVisible = route === '/' && Boolean(profil.data)
+  useEffect(() => {
+    if (!homeVisible || prefetch) return
+    // Give the browser a frame to paint Home before starting the public feeds.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setPrefetch(true))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [homeVisible, prefetch])
+
+  const news = usePortalContent('berita', {
+    cache: true,
+    enabled: prefetch || route === '/berita' || route.startsWith('/berita/'),
+  })
+  const agenda = usePortalContent('agenda', { cache: true, enabled: prefetch || route === '/agenda' || adminPage })
+  const dokumen = usePortalContent('dokumen', { enabled: prefetch || route === '/unduhan' || adminPage })
 
   useEffect(() => {
     if (!adminPage || adminData || adminError) return
@@ -169,7 +183,7 @@ function App() {
           <Route path="layanan" element={<Programs />} />
           <Route path="layanan/:slug" element={<ProgramDetail />} />
           <Route path="amal-usaha" element={<Enterprises />} />
-          <Route path="berita" element={<News />} />
+          <Route path="berita" element={<News news={news} />} />
           <Route path="berita/:slug" element={<NewsDetail news={news.data?.results || []} />} />
           <Route path="agenda" element={<Agenda agenda={agenda} />} />
           <Route path="unduhan" element={<Documents content={dokumen} />} />

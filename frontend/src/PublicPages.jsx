@@ -670,6 +670,7 @@ function useNewsRequest(path, term = '', page = 1) {
   const [result, setResult] = useState(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
+    if (!path) return
     let active = true
     const query = path === 'berita' ? { search: term, page } : undefined
     publicRequest(path, query)
@@ -681,12 +682,15 @@ function useNewsRequest(path, term = '', page = 1) {
   return { current, retry: () => setAttempt((count) => count + 1) }
 }
 
-export function News() {
+export function News({ news }) {
   const { organization } = useProfile()
   const [params, setParams] = useSearchParams()
   const term = params.get('q') || ''
   const page = Math.max(1, Number.parseInt(params.get('page'), 10) || 1)
-  const { current, retry } = useNewsRequest('berita', term, page)
+  const firstPage = !term && page === 1
+  const query = useNewsRequest(firstPage ? null : 'berita', term, page)
+  const current = firstPage ? (news.data || news.error ? news : null) : query.current
+  const retry = firstPage ? news.retry : query.retry
   const pageCount = Math.max(1, Math.ceil((current?.data?.count || 0) / pageSize))
   const pageItems = current?.data?.results || []
 
