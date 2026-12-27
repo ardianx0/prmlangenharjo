@@ -626,37 +626,71 @@ export function ProgramDetail() {
 
 export function Enterprises() {
   const { organization, focus, enterprises } = useProfile()
+  const mosqueAddress = enterprises.find((unit) => unit.name.toUpperCase() === 'MASJID MAIMUNAH')?.address
+  const mosqueMap = 'https://www.google.com/maps/search/?api=1&query=Masjid+Maimunah+Tegalsari+Langenharjo+Sukoharjo&query_place_id=ChIJhQyjtQY-ei4RFkPaoDekmEE'
+
   return (
     <>
       <PageHeading
         title="Amal Usaha"
         eyebrow="Pengabdian di tengah masyarakat"
-        description={`Pengembangan amal usaha Muhammadiyah di lingkungan ${organization.shortName}.`}
+        description={`Sekolah dan masjid yang dikelola ${organization.shortName} di Tegalsari.`}
       />
-      <section className={pageBody}>
-        <div className="shell grid items-start gap-5 lg:grid-cols-[1.25fr_1fr]">
-          {focus.map((item) => (
-            <article key={item.title} className="panel p-5 sm:p-7">
-              <IconTile name="building" green />
-              <h2 className="mt-4 text-xl">{item.title}</h2>
-              <p className="mt-2 text-muted">{item.description}</p>
-              {item.slug && (
-                <Action to={`/layanan/${item.slug}`} variant="soft" icon="arrow" className="mt-5">
-                  Lihat program pengembangan
-                </Action>
-              )}
-            </article>
-          ))}
-          {enterprises.length ? enterprises.map((unit) => (
-            <article key={unit.id} className="panel p-5 sm:p-7">
-              <h2 className="text-xl">{unit.name}</h2>
-              <p className="mt-2 text-muted">{unit.description}</p>
-            </article>
-          )) : (
+      <section className="bg-paper py-8 sm:py-12" aria-label="Unit amal usaha">
+        <div className="shell space-y-6">
+          {enterprises.length ? (
+            <div className="grid gap-6 md:grid-cols-2">
+              {enterprises.map((unit) => (
+                <article key={unit.id} className="panel min-w-0 overflow-hidden">
+                  {unit.image && (
+                    <img
+                      src={unit.image}
+                      alt={`Tampak depan ${unit.name}`}
+                      className="aspect-video w-full bg-chip object-cover"
+                    />
+                  )}
+                  <div className="p-5 sm:p-6">
+                    <h2 className="text-lg leading-snug text-navy sm:text-xl">{unit.name}</h2>
+                    {unit.address && (
+                      <address className="mt-3 not-italic">
+                        <a
+                          href={unit.address === mosqueAddress
+                            ? mosqueMap
+                            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(unit.address)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex min-h-11 items-start gap-2 rounded-sm text-sm leading-relaxed text-green underline decoration-green/40 underline-offset-4 hover:decoration-green"
+                        >
+                          <Icon name="location" className="mt-0.5 size-5" />
+                          <span className="text-pretty">{unit.address}</span>
+                          <Icon name="external" className="mt-1 size-4" />
+                          <span className="sr-only">Buka di Google Maps (tab baru)</span>
+                        </a>
+                      </address>
+                    )}
+                    {unit.description && <p className="mt-3 text-muted">{unit.description}</p>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
             <Empty icon="building" title="Daftar unit amal usaha belum tersedia">
               Informasi unit akan ditampilkan setelah terdata.
             </Empty>
           )}
+          {focus.map((item) => (
+            <aside key={item.title} className="flex flex-wrap items-center gap-4 rounded-xl bg-tint p-5 sm:p-6">
+              <div className="flex-1 basis-md">
+                <h2 className="text-lg">{item.title}</h2>
+                <p className="mt-1 text-muted">{item.description}</p>
+              </div>
+              {item.slug && (
+                <Action to={`/layanan/${item.slug}`} variant="soft" icon="arrow">
+                  Lihat program pengembangan
+                </Action>
+              )}
+            </aside>
+          ))}
         </div>
       </section>
     </>
