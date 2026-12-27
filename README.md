@@ -81,7 +81,9 @@ docker compose exec api uv run python manage.py createsuperuser
 
 Gunakan akun yang baru dibuat di `/masuk`. Untuk mencoba unggahan, terbitkan berita dengan gambar JPG, PNG, atau WebP maksimal 1 MB. Akun dan unggahan baru disimpan di volume masing-masing instalasi.
 
-Foto TK dan masjid diunggah manual. Buka [Django Admin → Enterprises](http://localhost:8000/admin/portal/enterprise/), pilih unit, unggah **Foto**, lalu simpan. Muat ulang [Amal Usaha](http://localhost:3000/amal-usaha) untuk memeriksa hasilnya. Kartu tetap menampilkan nama dan alamat yang dapat diklik ketika foto masih kosong.
+Untuk mengunggah foto TK dan masjid, masuk ke [Kelola Amal Usaha](http://localhost:3000/kelola/amal-usaha). Pilih **Ubah** pada unit yang sesuai, pilih foto JPG, PNG atau WebP maksimal 1 MB, lalu **Simpan**. Periksa hasilnya di [Amal Usaha](http://localhost:3000/amal-usaha). Alamat kedua unit terhubung ke peta Masjid Maimunah.
+
+Dashboard [pengurus](http://localhost:3000/kelola) juga menyediakan menu identitas, galeri, kontak, prioritas, jadwal rutin dan tautan. Lihat [panduan pengurus](frontend/README.md#panduan-pengurus). Akun dan hak akses tetap dikelola melalui [Django Admin](http://localhost:8000/admin/).
 
 | Service | Cara kerja lokal |
 |---|---|
