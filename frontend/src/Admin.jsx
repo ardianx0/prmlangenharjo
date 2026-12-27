@@ -53,9 +53,13 @@ export function Login({ signIn }) {
   const { organization } = useProfile()
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const passwordAction = showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'
+
   async function submit(event) {
     event.preventDefault()
     if (pending) return
+    setShowPassword(false)
     setError('')
     setPending(true)
     try {
@@ -93,13 +97,32 @@ export function Login({ signIn }) {
               autoComplete="username"
               required
             />
-            <Field
-              label="Kata sandi"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
+            <div className="relative">
+              <Field
+                id="login-password"
+                label="Kata sandi"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                className="field pr-12 [&::-ms-reveal]:hidden"
+                autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                required
+              />
+              <button
+                type="button"
+                aria-controls="login-password"
+                aria-label={passwordAction}
+                title={passwordAction}
+                className="absolute right-0 bottom-0 grid size-11 place-items-center rounded-lg text-muted hover:text-navy focus-visible:-outline-offset-4"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setShowPassword((visible) => !visible)}
+                disabled={pending}
+              >
+                <Icon name={showPassword ? 'eyeOff' : 'eye'} className="size-5" />
+              </button>
+            </div>
             <Action type="submit" icon="arrow" className="w-full disabled:cursor-wait" disabled={pending}>
               {pending ? 'Sedang masuk…' : 'Masuk'}
             </Action>
