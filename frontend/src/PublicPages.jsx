@@ -637,7 +637,7 @@ export function Enterprises() {
       <section className="bg-paper py-8 sm:py-12" aria-label="Unit amal usaha">
         <div className="shell space-y-6">
           {enterprises.length ? (
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid items-start gap-6 md:grid-cols-2">
               {enterprises.map((unit) => (
                 <article key={unit.id} className="panel min-w-0 overflow-hidden">
                   {unit.image && (
