@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.db import models
 
@@ -5,6 +6,11 @@ from .models import Document, Enterprise, Event, Leader, Message, News, Priority
 from .uploads import validate_document_upload, validate_image_upload
 
 admin.site.site_header = 'Admin Website PRM Langenharjo'
+admin.site.site_title = 'Admin PRM Langenharjo'
+admin.site.index_title = 'Pusat administrasi'
+admin.site.index_template = 'admin/portal_index.html'
+admin.site.login_template = 'admin/portal_login.html'
+admin.site.site_url = next(iter(settings.CORS_ALLOWED_ORIGINS), 'http://localhost:5173').rstrip('/')
 
 
 class UploadAdmin(admin.ModelAdmin):

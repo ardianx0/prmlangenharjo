@@ -82,8 +82,9 @@ melalui panel dan periksa URL lama sudah tidak dapat diakses.
 
 Migrasi `0003_initial_content` menyalin konten awal sekali, termasuk agenda
 peresmian. Setelah migrasi, kelola profil, pengurus, program, prioritas,
-jadwal rutin, unit amal usaha dan tautan terkait di Django Admin (`/admin/`).
-Gunakan akun staf dengan izin model yang sesuai atau superuser.
+jadwal rutin, unit amal usaha dan tautan terkait di dashboard `/kelola`.
+API pengelolaan menggunakan token staf aktif. Django Admin (`/admin/`) tetap
+tersedia dengan izin model masing-masing atau akun superuser.
 Kolom `position` mengatur urutan. Tandai `featured` untuk menampilkan
 pengurus atau program di beranda. Pada prioritas, isi `enterprise_focus`
 untuk menampilkannya di halaman amal usaha dan pilih program terkait.
@@ -93,12 +94,18 @@ dan MASJID MAIMUNAH beserta alamat di Tegalsari RT 04/RW 05.
 Foto unit dikosongkan pada instalasi baru. Migrasi dan `seed_data` tidak
 mengunggah, mengganti, atau memulihkan foto AUM.
 
-Masuk ke `/admin/portal/enterprise/` dengan akun yang memiliki izin mengubah
-unit. Pilih unit, pilih berkas pada kolom **Foto**, lalu simpan. Untuk melepas
-foto, centang **Clear** dan simpan. Muat ulang halaman `/amal-usaha` untuk
-melihat hasilnya. Foto sumber dapat disimpan di `foto-aum-lokal/` pada
-direktori utama proyek. Git mengabaikan folder tersebut.
-API profil menyertakan `name`, `image`, dan `address` dalam setiap entri `enterprises`.
+Jalankan migrasi `0012_dashboard_gallery_and_maps` sebelum memakai frontend baru.
+Migrasi mempertahankan tujuan peta kedua unit bawaan dan menyediakan foto galeri
+tersendiri. Sampul berita Upgrading tetap menjadi pilihan awal bila foto pertama kosong.
+
+- `GET` dan `PATCH /api/kelola/profil/` untuk mengubah profil tunggal, termasuk galeri dan kontak.
+- `/api/kelola/amal-usaha/`, `/api/kelola/prioritas/`, `/api/kelola/jadwal-rutin/`
+  dan `/api/kelola/tautan/` untuk daftar dan tambah. Gunakan akhiran `<id>/` untuk detail, ubah atau hapus.
+- `GET /api/profil/` tetap menyediakan data publik. Alamat AUM membuka `mapUrl`
+  bila tersedia, atau dicari di Google Maps bila tautan dikosongkan.
+
+Foto sumber dapat disimpan di `foto-aum-lokal/` pada direktori utama proyek.
+Git mengabaikan folder tersebut.
 
 Di Django Admin dan `/kelola`, batas setiap unggahan baru adalah 1 MB
 (1.000.000 byte). Gunakan JPG/JPEG, PNG, atau WebP untuk gambar dan PDF atau

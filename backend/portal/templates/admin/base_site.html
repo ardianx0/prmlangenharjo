@@ -1,0 +1,34 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block responsive %}
+  {{ block.super }}
+  <link rel="icon" href="{% static 'portal/muhammadiyah.svg' %}">
+  <link rel="stylesheet" href="{% static 'portal/admin.css' %}" {% csp_nonce_attr %}>
+{% endblock %}
+
+{% block branding %}
+  <a class="prm-brand" href="{% url 'admin:index' %}" aria-label="{{ site_header }}">
+    <img src="{% static 'portal/muhammadiyah.svg' %}" alt="" width="44" height="44">
+    <span>PRM Langenharjo<small>Administrasi website</small></span>
+  </a>
+{% endblock %}
+
+{% block welcome-msg %}<strong>{% firstof user.get_short_name user.get_username %}</strong>{% endblock %}
+{% block userlinks %}
+  {% if site_url %}<a href="{{ site_url }}/kelola">Panel pengurus ↗</a>{% endif %}
+  {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">Ubah kata sandi</a>{% endif %}
+  <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+    {% csrf_token %}<button type="submit">Keluar</button>
+  </form>
+  {% include "admin/color_theme_toggle.html" %}
+{% endblock %}
+
+{% block footer %}
+  {% if not is_popup %}
+    <p class="prm-credit">Logo Muhammadiyah © K. H. Siradj Dahlan, vektor oleh Hibensis,
+      <a href="https://commons.wikimedia.org/wiki/File:Muhammadiyah.svg">Wikimedia Commons</a> ·
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+    </p>
+  {% endif %}
+{% endblock %}

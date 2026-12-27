@@ -1,0 +1,62 @@
+{% extends "admin/index.html" %}
+{% load portal_admin log admin_filters %}
+{% block coltype %}colM{% endblock %}
+{% block content_title %}{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+  <div class="prm-overview">
+    <div class="prm-intro">
+      <div>
+        <h1>{{ title }}</h1>
+        <p>Selamat datang, {% firstof user.get_short_name user.get_username %}. Pilih bagian yang ingin dikelola.</p>
+      </div>
+      {% if site_url %}<a class="prm-site" href="{{ site_url }}">Lihat website ↗</a>{% endif %}
+    </div>
+    <div class="prm-layout">
+      <div id="content-main" class="prm-apps">
+        {% for app in app_list %}
+          <section class="prm-panel app-{{ app.app_label }}">
+            <h2>{{ app|admin_label }}</h2>
+            <div class="prm-items">
+              {% for model in app.models %}
+                <div class="prm-item model-{{ model.object_name|lower }}">
+                  <svg class="prm-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
+                       fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="{{ model|admin_icon }}"/>
+                  </svg>
+                  {% if model.admin_url %}
+                    <a class="prm-model" href="{{ model.admin_url }}">{{ model|admin_label }}</a>
+                  {% else %}
+                    <span class="prm-model">{{ model|admin_label }}</span>
+                  {% endif %}
+                  {% if model.add_url %}
+                    <a class="prm-add" href="{{ model.add_url }}" aria-label="Tambah {{ model|admin_label }}">+ Tambah</a>
+                  {% endif %}
+                </div>
+              {% endfor %}
+            </div>
+          </section>
+        {% empty %}
+          <p>Belum ada bagian yang bisa dikelola akun ini.</p>
+        {% endfor %}
+      </div>
+      <aside class="prm-panel prm-log">
+        <h2>Aktivitas saya</h2>
+        {% get_admin_log 8 as entries for_user user %}
+        {% for entry in entries %}
+          <div>
+            <small>{{ entry.action_time|date:"d/m/Y · H:i" }}</small>
+            {% if entry.is_deletion or not entry.get_admin_url %}
+              <strong>{{ entry.object_repr|to_object_display_value }}</strong>
+            {% else %}
+              <a href="{{ entry.get_admin_url }}">{{ entry.object_repr|to_object_display_value }}</a>
+            {% endif %}
+            <span>{% if entry.is_addition %}Ditambahkan{% elif entry.is_deletion %}Dihapus{% else %}Diubah{% endif %}</span>
+          </div>
+        {% empty %}
+          <p>Riwayat perubahan Anda akan muncul di sini.</p>
+        {% endfor %}
+      </aside>
+    </div>
+  </div>
+{% endblock %}
