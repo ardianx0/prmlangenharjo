@@ -24,6 +24,7 @@ Objek proyek adalah **Pimpinan Ranting Muhammadiyah Desa Langenharjo** di Kecama
 | Data dan aset | Sumber | Tanggal akses atau terima |
 |---|---|---|
 | Profil, sejarah, pengurus, program, dan jadwal rutin | `PROFIL PRM LANGENHARJO.pdf` dan keterangan Drs. Giyanta, M.Pd. | Belum tercatat |
+| TK/BA AISYIYAH GROGOL 9 dan MASJID MAIMUNAH | Keterangan PRM Langenharjo dan dua foto tampak depan. Alamat pada papan nama cocok dengan profil PRM. | 27 Desember 2026 |
 | Alamat Masjid Maimunah | [Pergub Jawa Tengah No. 14 Tahun 2025](https://bpkad.jatengprov.go.id/anggaran-apbd/download/PERGUB_NOMOR_14_TAHUN_2025_TENTANG_PERUBAHAN_KEDUA_ATAS_PERATURAN_GUBERNUR_NOMOR_38_TAHUN_2024_TENTANG_PENJABARAN_APBD_PROVINSI_JAWA_TENGAH_TA_2025_2025#page=1606), alamat juga tercantum pada dokumen profil | 16 Desember 2026 |
 | Upgrading PRM/PRA, 17–18 Juli 2025 | [Kabar Muhammadiyah](https://kabarmuh.id/prm-langenharjo-gelar-upgrading-bangkitkan-semangat-kader-lewat-penguatan-ideologis/) | 16 Desember 2026 |
 | TPA, donor darah, dan edukasi pencegahan KDRT serta foto dokumentasi | [Laporan PKL Kemuhammadiyahan UMS minggu ke-7](https://id.scribd.com/document/879182975/Laporan-Kemuh-Minggu-Ke-5-Dan-6), PDF lengkap hlm. 3–6 | 16 Desember 2026 |
@@ -58,6 +59,37 @@ flowchart LR
 | Nama DNS | Jenis | Nilai teramati |
 |---|---|---|
 | `prmlangenharjo.fyd.web.id` | `CNAME` | `d83c44274ce31227.vercel-dns-017.com.` |
+
+### Menjalankan dengan Docker Compose
+
+Aktifkan Docker Desktop dalam mode container Linux atau gunakan Docker Engine dengan Docker Compose. Konfigurasi ini diuji dengan Compose v5.5.1. Dari direktori utama repo, jalankan perintah berikut.
+
+```sh
+docker compose up --build
+```
+
+Compose dapat berjalan tanpa berkas `.env`. Saat pertama kali dijalankan, service `db` membuat password PostgreSQL dan kunci Django acak di volume `local_secrets`. Service `api` membaca `backend/.env` jika tersedia. Konfigurasi Compose memastikan migrasi memakai PostgreSQL lokal dan unggahan masuk ke volume `media`. Tidak diperlukan akses ke Neon.
+
+Setelah `web` berjalan, buka [beranda](http://localhost:3000/), [login pengurus](http://localhost:3000/masuk), [indeks API](http://localhost:8000/api/), [Swagger UI](http://localhost:8000/api/docs/) atau [Django Admin](http://localhost:8000/admin/). Jalankan `docker compose ps` di terminal kedua untuk melihat status ketiga service.
+
+Migrasi memasang profil, program, pengurus, agenda, berita, dan dua [unit amal usaha](http://localhost:3000/amal-usaha). Enam gambar galeri dan berita dari `backend/portal/seed_media/` disalin ke volume `media`. Untuk melengkapi data awal dan membuat akun lokal saat pertama kali mencoba dashboard, jalankan dari terminal kedua.
+
+```sh
+docker compose exec api uv run python manage.py seed_data
+docker compose exec api uv run python manage.py createsuperuser
+```
+
+Gunakan akun yang baru dibuat di `/masuk`. Untuk mencoba unggahan, terbitkan berita dengan gambar JPG, PNG, atau WebP maksimal 1 MB. Akun dan unggahan baru disimpan di volume masing-masing instalasi.
+
+Foto TK dan masjid diunggah manual. Buka [Django Admin → Enterprises](http://localhost:8000/admin/portal/enterprise/), pilih unit, unggah **Foto**, lalu simpan. Muat ulang [Amal Usaha](http://localhost:3000/amal-usaha) untuk memeriksa hasilnya. Kartu tetap menampilkan nama dan alamat yang dapat diklik ketika foto masih kosong.
+
+| Service | Cara kerja lokal |
+|---|---|
+| `db` | PostgreSQL 17 menyimpan data di volume `pgdata`. Port database hanya tersedia di jaringan Compose. |
+| `api` | Setelah PostgreSQL siap, Django menjalankan migrasi dan Gunicorn pada port 8000 dengan `DEBUG=False`. WhiteNoise menyajikan aset statis admin. |
+| `web` | Vite memakai build argument `VITE_API_URL=/api`. nginx pada port 3000 meneruskan permintaan API ke `api:8000`, membaca volume `media` dengan akses baca saja, dan menangani refresh rute React. |
+
+Untuk menjalankan tes backend, gunakan `docker compose exec api uv run python manage.py test`. Untuk memeriksa persistensi, jalankan `docker compose down`, lalu `docker compose up -d --wait`. Buka kembali berita dan gambarnya. Hindari opsi `-v` saat menghentikan proyek karena opsi itu juga menghapus volume data, media, dan rahasia lokal.
 
 ### Menjalankan di laptop
 
