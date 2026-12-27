@@ -1,6 +1,8 @@
 import { startTransition, useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { AdminEditor, AdminLayout, AdminTable, Dashboard, Inbox, Login } from './Admin'
+import ProfileEditor from './ProfileEditor'
+import { editable, profileSections } from './dashboard'
 import LoadingScreen from './LoadingScreen'
 import {
   Agenda,
@@ -22,15 +24,15 @@ import { ProfileContext } from './profile'
 import { usePortalContent } from './portalContent'
 import { hasSession, login, logout, request, saveSession } from './api'
 
-const editable = ['berita', 'agenda', 'dokumen', 'struktur', 'majelis-lembaga']
-const profileLists = { struktur: 'leadership', 'majelis-lembaga': 'services' }
+const profileLists = {
+  struktur: 'leadership', 'majelis-lembaga': 'services', 'amal-usaha': 'enterprises', tautan: 'links',
+}
 
 async function loadAdminContent(token) {
-  const [berita, pesan] = await Promise.all([
-    request('kelola/berita', 'GET', undefined, token),
-    request('kelola/pesan', 'GET', undefined, token),
-  ])
-  return { berita, pesan }
+  const sections = ['berita', 'pesan', 'profil', 'prioritas', 'jadwal-rutin']
+  return Object.fromEntries(await Promise.all(sections.map(async (key) => [
+    key, await request(`kelola/${key}`, 'GET', undefined, token),
+  ])))
 }
 
 function App() {
@@ -94,20 +96,30 @@ function App() {
     if (profileKey) {
       profil.update((current) => {
         const items = updater(current[profileKey]).toSorted((a, b) => a.position - b.position || a.id - b.id)
-        const updated = { ...current, [profileKey]: items }
-        if (key === 'majelis-lembaga') {
-          const slugs = new Set(items.map((item) => item.slug))
-          updated.focus = current.focus.map((item) => slugs.has(item.slug) ? item : { ...item, slug: null })
-        }
-        return updated
+        return { ...current, [profileKey]: items }
       })
     } else if (key === 'agenda') {
       agenda.update(updater)
     } else if (key === 'dokumen') {
       dokumen.update(updater)
     } else {
-      setAdminData((current) => current && { ...current, [key]: updater(current[key]) })
+      setAdminData((current) => {
+        if (!current) return current
+        const items = updater(current[key])
+        if (key === 'prioritas' || key === 'jadwal-rutin') {
+          items.sort((a, b) => a.position - b.position || a.id - b.id)
+        }
+        return { ...current, [key]: items }
+      })
     }
+    // Muat ulang relasi dan galeri yang dirangkai oleh Django.
+    if (['prioritas', 'jadwal-rutin', 'berita', 'majelis-lembaga'].includes(key)) profil.retry()
+  }
+
+  async function saveProfile(form) {
+    const saved = await request('kelola/profil', 'PATCH', form)
+    setAdminData((current) => current && { ...current, profil: saved })
+    profil.retry()
   }
 
   async function saveItem(key, item) {
@@ -134,6 +146,12 @@ function App() {
     const path = key === 'dokumen' ? key : `kelola/${key}`
     await request(`${path}/${id}`, 'DELETE')
     if (!hasSession()) return
+    if (key === 'majelis-lembaga') {
+      setAdminData((current) => current && {
+        ...current,
+        prioritas: current.prioritas.map((item) => item.program === id ? { ...item, program: null } : item),
+      })
+    }
     updateItems(key, (items) => items.filter((item) => item.id !== id))
     if (key === 'berita') news.invalidate()
   }
@@ -207,6 +225,13 @@ function App() {
           }
         >
           <Route index element={<Dashboard data={data} />} />
+          {Object.keys(profileSections).map((key) => (
+            <Route
+              key={key}
+              path={key}
+              element={<ProfileEditor key={key} section={key} profile={data.profil} save={saveProfile} />}
+            />
+          ))}
           {editable.map((key) => (
             <Route key={key} path={key}>
               <Route

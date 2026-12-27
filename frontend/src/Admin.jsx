@@ -1,52 +1,14 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { useProfile } from './profile'
-import { Action, Brand, Empty, Field, Icon, IconTile, PageMeta, SectionTitle } from './ui'
+import { Action, Brand, Empty, Field, Icon, IconTile, PageMeta } from './ui'
 import { formatDate, todayDate } from './dates'
+import { menuGroups, modules, profileSections } from './dashboard'
+import { ImageInput, OrganizationFields } from './OrganizationFields'
 
-const modules = {
-  berita: {
-    title: 'Berita & warta',
-    singular: 'berita',
-    icon: 'news',
-    create: 'Tulis berita baru',
-    description: 'Bagikan kabar kegiatan dan pengabdian persyarikatan.',
-  },
-  agenda: {
-    title: 'Agenda kegiatan',
-    singular: 'agenda',
-    icon: 'calendar',
-    create: 'Tambahkan agenda',
-    description: 'Jadwalkan kegiatan dengan waktu dan tempat yang jelas.',
-  },
-  dokumen: {
-    title: 'Dokumen publik',
-    singular: 'dokumen',
-    icon: 'download',
-    create: 'Unggah dokumen',
-    description: 'Sediakan berkas publik agar mudah diakses masyarakat.',
-  },
-  struktur: {
-    title: 'Struktur pengurus', singular: 'pengurus', icon: 'branches',
-    create: 'Tambah pengurus', description: 'Kelola pimpinan, pengurus, dan penasihat.',
-  },
-  'majelis-lembaga': {
-    title: 'Majelis & lembaga', singular: 'bidang', icon: 'building',
-    create: 'Tambah majelis atau lembaga', description: 'Kelola bidang kerja dan susunan anggotanya.',
-  },
-  pesan: { title: 'Pesan masuk', icon: 'mail' },
-}
-
-const formHeading = {
-  berita: 'Berita', agenda: 'Agenda', dokumen: 'Dokumen', struktur: 'Pengurus', 'majelis-lembaga': 'Majelis atau Lembaga',
-}
 const leaderSections = [
   ['chair', 'Ketua'], ['deputy', 'Wakil Ketua'], ['secretariat', 'Kesekretariatan'],
   ['treasury', 'Kebendaharaan'], ['advisor', 'Penasihat'],
-]
-const leadRoutes = [
-  ['/kelola', 'Ringkasan', 'dashboard'],
-  ...Object.entries(modules).map(([key, mod]) => [`/kelola/${key}`, mod.title, mod.icon]),
 ]
 
 export function Login({ signIn }) {
@@ -136,6 +98,45 @@ export function Login({ signIn }) {
   )
 }
 
+function AdminMenu({ unreadCount }) {
+  const [open, setOpen] = useState(false)
+
+  function entry(key) {
+    const item = key === 'ringkasan' ? { title: 'Ringkasan', icon: 'dashboard' } : modules[key] || profileSections[key]
+    const to = key === 'ringkasan' ? '/kelola' : `/kelola/${key}`
+    return (
+      <NavLink key={key} to={to} end={to === '/kelola'} onClick={() => setOpen(false)}
+        className="flex min-h-10 items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-navy hover:bg-tint aria-[current=page]:bg-chip aria-[current=page]:text-green">
+        <Icon name={item.icon} /> {item.title}
+        {key === 'pesan' && unreadCount > 0 && (
+          <span className="ml-auto rounded-full bg-green px-2 py-0.5 text-[10px] text-white" aria-label={`${unreadCount} belum dibaca`}>
+            {unreadCount}
+          </span>
+        )}
+      </NavLink>
+    )
+  }
+
+  return (
+    <aside className="panel min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
+      <button type="button" aria-expanded={open} aria-controls="menu-pengurus" onClick={() => setOpen(!open)}
+        className="flex min-h-11 w-full items-center justify-between px-4 text-sm font-bold text-navy lg:hidden">
+        Menu pengurus <Icon name={open ? 'close' : 'menu'} />
+      </button>
+      <nav id="menu-pengurus" aria-label="Menu pengurus" className={`${open ? 'block' : 'hidden'} p-2 lg:block`}>
+        {entry('ringkasan')}
+        {entry('pesan')}
+        {menuGroups.map(([label, keys]) => (
+          <div key={label} className="mt-2 border-t border-line pt-3">
+            <p className="mb-1 px-2 text-[10px] font-bold tracking-wider text-muted uppercase">{label}</p>
+            <div className="grid grid-cols-2 gap-1 lg:grid-cols-1">{keys.map(entry)}</div>
+          </div>
+        ))}
+      </nav>
+    </aside>
+  )
+}
+
 export function AdminLayout({ signOut, unreadCount, children }) {
   const [pending, setPending] = useState(false)
 
@@ -147,7 +148,7 @@ export function AdminLayout({ signOut, unreadCount, children }) {
   return (
     <div className="min-h-screen bg-paper">
       <header className="identity sticky top-0 z-30 text-white shadow-sm">
-        <div className="shell flex flex-wrap items-center justify-between gap-2 py-3.5">
+        <div className="shell flex items-center justify-between gap-2 py-3.5">
           <Brand admin />
           <div className="flex flex-wrap items-center gap-2">
             <span className="hidden rounded-full border border-white/30 bg-white/10 px-3 py-1 text-xs font-semibold sm:inline">
@@ -163,42 +164,17 @@ export function AdminLayout({ signOut, unreadCount, children }) {
             <button
               type="button"
               onClick={exit}
+              aria-label={pending ? 'Sedang keluar' : 'Keluar'}
               disabled={pending}
               className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/35 bg-[#8f273f] px-2.5 text-xs font-semibold outline-white hover:bg-[#a32e49] disabled:cursor-wait"
             >
-              <Icon name="logout" /> {pending ? 'Sedang keluar…' : 'Keluar'}
+              <Icon name="logout" /> <span className="hidden sm:inline">{pending ? 'Sedang keluar…' : 'Keluar'}</span>
             </button>
           </div>
         </div>
       </header>
       <div className="shell grid items-start gap-4 py-5 sm:gap-6 sm:py-7 lg:grid-cols-[218px_minmax(0,1fr)]">
-        <aside className="panel overflow-hidden lg:sticky lg:top-24">
-          <p className="bg-chip px-4 py-3 text-xs font-bold text-navy">Pengelolaan website</p>
-          <nav
-            aria-label="Menu pengurus"
-            className="grid grid-cols-2 gap-1 p-2 sm:flex sm:flex-wrap lg:grid lg:grid-cols-1"
-          >
-            {leadRoutes.map(([to, label, icon]) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/kelola'}
-                className="flex min-h-10 items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-navy hover:bg-tint aria-[current=page]:bg-tint aria-[current=page]:ring-1 aria-[current=page]:ring-line"
-              >
-                <Icon name={icon} />
-                {label}
-                {to === '/kelola/pesan' && unreadCount > 0 && (
-                  <span
-                    className="ml-auto rounded-full bg-chip px-1.5 text-[10px]"
-                    aria-label={`${unreadCount} belum dibaca`}
-                  >
-                    {unreadCount}
-                  </span>
-                )}
-              </NavLink>
-            ))}
-          </nav>
-        </aside>
+        <AdminMenu unreadCount={unreadCount} />
         <main id="main" tabIndex={-1} className="min-w-0 focus:outline-none">
           {children || <Outlet />}
         </main>
@@ -207,91 +183,62 @@ export function AdminLayout({ signOut, unreadCount, children }) {
   )
 }
 
+function SaveNotice() {
+  const { state } = useLocation()
+  return state?.notice && <p role="status" className="mb-4 rounded-lg bg-green-50 p-3 text-sm font-semibold text-green">{state.notice}</p>
+}
+
 export function Dashboard({ data }) {
-  const { organization, leadership, services } = useProfile()
-  const metrics = [
-    ['berita', data.berita.length],
-    ['agenda', data.agenda.length],
-    ['dokumen', data.dokumen.length],
-    ['struktur', leadership.length],
-    ['majelis-lembaga', services.length],
-    ['pesan', data.pesan.length],
-  ]
+  const { organization, leadership, services, enterprises, links } = useProfile()
+  const counts = {
+    struktur: leadership.length, 'majelis-lembaga': services.length,
+    'amal-usaha': enterprises.length, tautan: links.length,
+  }
   const unread = data.pesan.filter((message) => !message.read).length
   return (
     <>
-      <PageMeta
-        title="Dashboard Pengurus"
-        description={`Ringkasan kelola berita, agenda, unduhan, dan pesan masuk ${organization.shortName}.`}
-      />
+      <PageMeta title="Dashboard Pengurus" description={`Kelola konten website ${organization.shortName}.`} />
+      <SaveNotice />
       <section className="identity rounded-xl p-5 text-white sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-[10px] font-bold tracking-widest uppercase">Panel pengelola website</p>
-            <h1 className="mt-1.5 text-2xl leading-tight sm:text-3xl">Konsol Pengelolaan {organization.shortName}</h1>
-            <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/90">
-              Selamat datang di panel pengurus.
-            </p>
-          </div>
-          <Action to="/" variant="outline" icon="external">
-            Kunjungi portal publik
+        <p className="text-[10px] font-bold tracking-widest uppercase">Panel pengurus</p>
+        <h1 className="mt-1.5 text-2xl leading-tight sm:text-3xl">{organization.shortName}</h1>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Action to="/kelola/berita/baru" variant="outline" icon="plus">Tulis berita</Action>
+          <Action to="/kelola/agenda/baru" variant="outline" icon="calendar">Tambah agenda</Action>
+          <Action to="/kelola/pesan" variant="outline" icon="mail">
+            Pesan masuk ({data.pesan.length}){unread > 0 && ` · ${unread} belum dibaca`}
           </Action>
         </div>
       </section>
-      <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
-        {metrics.map(([key, count]) => (
-          <Link to={`/kelola/${key}`} className="panel min-w-0 p-3.5 hover:border-navy/40 sm:p-4" key={key}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold">{modules[key].title}</span>
-              <IconTile name={modules[key].icon} />
-            </div>
-            <strong className="my-2 block text-3xl leading-none text-navy">{count}</strong>
-            <span className="text-action">
-              {key === 'pesan' ? `${unread} belum dibaca` : 'Lihat dan kelola'}
-              <Icon />
-            </span>
-          </Link>
-        ))}
-      </div>
-      <section className="mt-8">
-        <SectionTitle title="Aksi Cepat Pengelolaan" />
-        <div className="grid gap-3 sm:grid-cols-3">
-          {Object.entries(modules)
-            .filter(([, mod]) => mod.create)
-            .map(([key, mod]) => (
-              <Link
-                key={key}
-                to={`/kelola/${key}/baru`}
-                className="panel grid content-start justify-items-start gap-2 p-4 hover:border-navy/40"
-              >
-                <IconTile name={mod.icon} green />
-                <h3 className="mt-1 text-base">{mod.create}</h3>
-                <p className="text-xs text-muted">{mod.description}</p>
-                <span className="text-action mt-1">
-                  Mulai sekarang <Icon />
-                </span>
-              </Link>
-            ))}
-        </div>
-      </section>
-      <section className="mt-8">
-        <SectionTitle title="Kelola Data dan Konten" />
-        <div className="panel overflow-hidden">
-          {Object.entries(modules).map(([key, mod]) => (
-            <Link
-              to={`/kelola/${key}`}
-              key={key}
-              className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 text-xs font-semibold text-navy last:border-0 hover:bg-tint"
-            >
-              <span className="flex items-center gap-2">
-                <Icon name={mod.icon} />
-                {mod.title}
-              </span>
-              <Icon />
-            </Link>
-          ))}
-        </div>
-      </section>
+      {menuGroups.map(([label, keys]) => (
+        <section key={label} className="mt-6">
+          <h2 className="mb-3 text-lg text-navy">{label}</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {keys.map((key) => {
+              const item = profileSections[key] || modules[key]
+              const count = counts[key] ?? data[key]?.length
+              return (
+                <div key={key} className="panel flex min-w-0 items-center hover:border-green">
+                  <Link to={`/kelola/${key}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-4">
+                    <IconTile name={item.icon} green={Boolean(profileSections[key])} />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-navy">{item.title}</h3>
+                      <p className="mt-1 text-xs text-muted">{item.description || `${count} entri`}</p>
+                    </div>
+                    {!item.create && <Icon />}
+                  </Link>
+                  {item.create && (
+                    <Link to={`/kelola/${key}/baru`} title={item.create} aria-label={item.create}
+                      className="mr-2 grid size-11 shrink-0 place-items-center rounded-lg text-green hover:bg-tint">
+                      <Icon name="plus" className="size-5" />
+                    </Link>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      ))}
     </>
   )
 }
@@ -302,7 +249,6 @@ export function AdminTable({ module, items, remove }) {
   const [notice, setNotice] = useState('')
   const [removing, setRemoving] = useState(false)
   const info = modules[module]
-  const column = { berita: 'Status', agenda: 'Tanggal', dokumen: 'Berkas', struktur: 'Jabatan', 'majelis-lembaga': 'Jenis' }
   async function confirmRemove() {
     if (removing) return
     setRemoving(true)
@@ -320,11 +266,15 @@ export function AdminTable({ module, items, remove }) {
     <>
       <PageMeta title={info.title} description={`Kelola ${info.singular} ${organization.shortName}.`} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl sm:text-3xl">{info.title}</h1>
+        <div>
+          <h1 className="text-2xl sm:text-3xl">{info.title}</h1>
+          <Link className="text-action mt-1" to={info.page}>Lihat halaman publik <Icon name="external" /></Link>
+        </div>
         <Action to={`/kelola/${module}/baru`} icon="plus">
           {info.create}
         </Action>
       </div>
+      {!notice && !pending && <SaveNotice />}
       {notice && (
         <p className="mb-3 rounded-lg bg-tint p-3 text-xs font-semibold" role="status">
           {notice}
@@ -350,27 +300,32 @@ export function AdminTable({ module, items, remove }) {
           role="region"
           aria-label={`Daftar ${info.singular}`}
         >
-          <table className="w-full min-w-[440px] text-left text-xs sm:text-sm">
-            <thead className="bg-chip text-navy">
+          <table className="w-full text-left text-xs max-sm:block sm:text-sm">
+            <thead className="bg-chip text-navy max-sm:sr-only">
               <tr>
                 <th scope="col" className="p-3">
-                  {['struktur', 'majelis-lembaga'].includes(module) ? 'Nama' : 'Judul'}
+                  {['berita', 'agenda', 'dokumen'].includes(module) ? 'Judul' : 'Nama'}
                 </th>
                 <th scope="col" className="p-3">
-                  {column[module]}
+                  {info.column}
                 </th>
                 <th scope="col" className="p-3 text-right">
                   Tindakan
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {items.map((item) => (
-                <tr key={item.id} className="border-b border-line last:border-b-0">
-                  <th scope="row" className="max-w-52 px-3 py-2 font-semibold wrap-anywhere">
+                <tr key={item.id} className="border-b border-line last:border-b-0 max-sm:grid max-sm:py-1">
+                  <th scope="row" className="px-3 py-2 font-semibold wrap-anywhere sm:max-w-52">
+                    {module === 'amal-usaha' && (
+                      item.image
+                        ? <img src={item.image} alt="" className="mb-2 h-16 w-24 rounded-lg object-cover" />
+                        : <span className="mb-1 block text-xs font-normal text-muted">Belum ada foto</span>
+                    )}
                     {item.name || item.title}
                   </th>
-                  <td className="max-w-44 px-3 py-2 wrap-anywhere">
+                  <td className="px-3 py-2 wrap-anywhere max-sm:pt-0 sm:max-w-44">
                     {module === 'berita' ? (
                       <span
                         className={`rounded-full px-2 py-1 text-[11px] font-bold ${item.status === 'published' ? 'bg-green-100 text-green' : 'bg-chip text-navy'}`}
@@ -380,14 +335,14 @@ export function AdminTable({ module, items, remove }) {
                     ) : module === 'agenda' ? (
                       formatDate(item.date)
                     ) : (
-                      item.role || item.group || item.filename
+                      item.role || item.group || item.filename || item.address || item.url || item.schedule || item.enterpriseFocus || '—'
                     )}
                   </td>
                   <td className="p-2 text-right">
-                    <div className="flex justify-end gap-1">
+                    <div className="flex justify-end gap-1 max-sm:justify-start">
                       <Link
                         to={`/kelola/${module}/${item.id}`}
-                        className="rounded px-2 py-2 font-semibold text-navy hover:bg-tint"
+                        className="rounded px-2 py-2 font-semibold text-navy hover:bg-tint max-sm:bg-tint max-sm:px-4 max-sm:py-3"
                       >
                         Ubah
                       </Link>
@@ -450,6 +405,17 @@ function StructureFields({ item, isLeader, errors }) {
         <>
           <Field label="Ringkasan" name="summary" required multiline defaultValue={item?.summary} error={errors.summary} />
           <Field label="Deskripsi" name="description" multiline defaultValue={item?.description} error={errors.description} />
+          <label className="block text-xs font-bold">
+            <span className="mb-1.5 block">Ikon program</span>
+            <select className="field" name="icon" defaultValue={item?.icon || 'book'}>
+              <option value="book">Buku</option>
+              <option value="people">Kelompok</option>
+              <option value="shield">Perisai</option>
+              <option value="building">Gedung</option>
+              <option value="branches">Struktur</option>
+              <option value="calendar">Kalender</option>
+            </select>
+          </label>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Ketua" name="chair" maxLength={150} defaultValue={item?.chair} error={errors.chair} />
             <Field label="Sekretaris" name="secretary" maxLength={150} defaultValue={item?.secretary} error={errors.secretary} />
@@ -458,15 +424,7 @@ function StructureFields({ item, isLeader, errors }) {
           <Field label="Kegiatan (satu kegiatan per baris)" name="activities" multiline defaultValue={item?.activities.join('\n')} error={errors.activities} />
         </>
       )}
-      {image && (
-        <div className="grid gap-2">
-          <img src={image} alt="Foto saat ini" className="max-h-36 max-w-full justify-self-start rounded-lg object-contain" />
-          <label className="flex items-center gap-2 text-xs">
-            <input name="removeImage" type="checkbox" /> Hapus foto saat ini
-          </label>
-        </div>
-      )}
-      <Field label="Foto (JPG, PNG, WebP · maksimal 1 MB)" name="file" type="file" accept="image/jpeg,image/png,image/webp" error={errors.file} />
+      <ImageInput current={image} error={errors.file} />
       <label className="flex items-center gap-2 text-xs">
         <input name="featured" type="checkbox" defaultChecked={item?.featured} /> Tampilkan di beranda
       </label>
@@ -485,7 +443,8 @@ function Editor({ module, item, save }) {
   const isLeader = module === 'struktur'
   const isProgram = module === 'majelis-lembaga'
   const isStructure = isLeader || isProgram
-  const heading = `${item ? 'Ubah' : 'Tambah'} ${formHeading[module]}`
+  const isOrganization = !isNews && !isAgenda && !isDocument && !isStructure
+  const heading = `${item ? 'Ubah' : 'Tambah'} ${modules[module].singular}`
 
   async function submit(event) {
     event.preventDefault()
@@ -496,8 +455,8 @@ function Editor({ module, item, save }) {
     const file = raw.get('file')
     const uploading = Boolean(file?.size)
     const issues = {}
-    if (!isStructure && !text('title')) issues.title = 'Masukkan judul.'
-    if (isStructure && !text('name')) issues.name = 'Masukkan nama.'
+    if (!isStructure && !isOrganization && !text('title')) issues.title = 'Masukkan judul.'
+    if ((isStructure || isOrganization) && !text('name')) issues.name = 'Masukkan nama.'
     if (isLeader && !text('role')) issues.role = 'Masukkan jabatan.'
     if (isProgram && !text('summary')) issues.summary = 'Masukkan ringkasan.'
     if (isNews && !text('summary')) issues.summary = 'Masukkan ringkasan berita.'
@@ -505,7 +464,7 @@ function Editor({ module, item, save }) {
     if (isAgenda && !text('date')) issues.date = 'Pilih tanggal kegiatan.'
     if (isDocument && !item && !uploading) issues.file = 'Pilih berkas PDF atau TXT.'
     if (uploading && file.size > maxFileSize) issues.file = 'Ukuran berkas maksimal 1 MB.'
-    if (uploading && (isNews || isStructure) && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+    if (uploading && !isDocument && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
       issues.file = 'Gunakan gambar JPG, PNG, atau WebP.'
     if (uploading && isDocument && !['application/pdf', 'text/plain'].includes(file.type))
       issues.file = 'Gunakan berkas PDF atau TXT.'
@@ -517,12 +476,18 @@ function Editor({ module, item, save }) {
     setSaving(true)
     try {
       const result = { id: item?.id }
-      if (!isStructure) result.title = text('title')
+      if (isNews || isAgenda || isDocument) result.title = text('title')
+      if (isOrganization) {
+        for (const [key, value] of raw) {
+          if (key !== 'file' && key !== 'removeImage') result[key] = value.trim()
+        }
+        if (uploading || raw.has('removeImage')) result.image = uploading ? file : ''
+      }
       if (isStructure) {
         const imageField = isLeader ? 'photo' : 'image'
         const fields = isLeader
           ? ['section', 'role', 'period', 'note']
-          : ['group', 'summary', 'description', 'chair', 'secretary', 'members', 'activities']
+          : ['group', 'icon', 'summary', 'description', 'chair', 'secretary', 'members', 'activities']
         Object.assign(result, {
           name: text('name'),
           position: text('position'),
@@ -555,7 +520,7 @@ function Editor({ module, item, save }) {
           ...(uploading ? { file } : {}),
         })
       await save(result)
-      navigate(`/kelola/${module}`)
+      navigate(`/kelola/${module}`, { state: { notice: 'Perubahan berhasil disimpan.' } })
     } catch (error) {
       const fields = Object.fromEntries(Object.entries(error.fields || {}).filter(([, value]) => Array.isArray(value)))
       setErrors({
@@ -582,7 +547,8 @@ function Editor({ module, item, save }) {
             {errors.storage}
           </p>
         )}
-        {isStructure ? <StructureFields item={item} isLeader={isLeader} errors={errors} /> : <Field
+        {isOrganization ? <OrganizationFields module={module} item={item} errors={errors} />
+          : isStructure ? <StructureFields item={item} isLeader={isLeader} errors={errors} /> : <Field
           label="Judul"
           name="title"
           required
