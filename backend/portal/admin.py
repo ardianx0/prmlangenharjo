@@ -1,13 +1,29 @@
 from django.contrib import admin
+from django.db import models
 
 from .models import Document, Enterprise, Event, Leader, Message, News, Priority, Profile, Program, RelatedLink, Schedule
+from .uploads import validate_document_upload, validate_image_upload
 
 admin.site.site_header = 'Admin Website PRM Langenharjo'
 
 
+class UploadAdmin(admin.ModelAdmin):
+    formfield_overrides = {
+        models.ImageField: {
+            'validators': [validate_image_upload],
+            'help_text': 'JPG, PNG, atau WebP. Maksimal 1 MB.',
+        },
+        models.FileField: {
+            'validators': [validate_document_upload],
+            'help_text': 'PDF atau TXT UTF-8. Maksimal 1 MB.',
+        },
+    }
+
+
 @admin.register(Profile)
-class ProfileAdmin(admin.ModelAdmin):
+class ProfileAdmin(UploadAdmin):
     list_display = ('name', 'kind', 'parent_organization', 'district')
+
     def has_add_permission(self, request):
         return not Profile.objects.exists() and super().has_add_permission(request)
 
@@ -15,11 +31,21 @@ class ProfileAdmin(admin.ModelAdmin):
         return False
 
 
-@admin.register(Enterprise, Priority, RelatedLink, Schedule)
-class OrderedAdmin(admin.ModelAdmin):
+@admin.register(Priority, RelatedLink, Schedule)
+class OrderedAdmin(UploadAdmin):
     list_display = ('name', 'position')
     list_editable = ('position',)
     search_fields = ('name',)
+
+
+@admin.register(Enterprise)
+class EnterpriseAdmin(OrderedAdmin):
+    list_display = ('name', 'address', 'has_photo', 'position')
+    search_fields = ('name', 'address')
+
+    @admin.display(boolean=True, description='Foto')
+    def has_photo(self, obj):
+        return bool(obj.image)
 
 
 @admin.register(Program)
@@ -36,7 +62,7 @@ class LeaderAdmin(OrderedAdmin):
 
 
 @admin.register(News)
-class NewsAdmin(admin.ModelAdmin):
+class NewsAdmin(UploadAdmin):
     list_display = ('title', 'date', 'status')
     list_filter = ('status',)
     search_fields = ('title', 'body')
@@ -52,9 +78,15 @@ class EventAdmin(admin.ModelAdmin):
 
 
 @admin.register(Document)
-class DocumentAdmin(admin.ModelAdmin):
+class DocumentAdmin(UploadAdmin):
     list_display = ('title', 'filename', 'created')
     search_fields = ('title', 'filename')
+    readonly_fields = ('filename',)
+
+    def save_model(self, request, obj, form, change):
+        if 'file' in form.changed_data:
+            obj.filename = form.cleaned_data['file'].name
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(Message)

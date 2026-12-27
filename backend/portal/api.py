@@ -1,7 +1,4 @@
-from pathlib import Path
-
 from django.contrib.auth import authenticate
-from django.db import transaction
 from django.db.models import F, Q
 from django.db.models.deletion import ProtectedError
 from django.utils import timezone
@@ -15,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
 from .models import Document, Event, Leader, Message, News, Program, RelatedLink
+from .uploads import validate_document_upload, validate_image_upload
 
 
 class PublicThrottle(AnonRateThrottle):
@@ -62,14 +60,9 @@ def logout(request):
     return Response(status=204)
 
 
-def check_size(file):
-    if file.size > 1_000_000:
-        raise serializers.ValidationError('Ukuran maksimal 1 MB.')
-
-
 class NewsSerializer(serializers.ModelSerializer):
     archiveYear = serializers.IntegerField(source='archive_year', read_only=True)
-    image = serializers.ImageField(required=False, allow_null=True)
+    image = serializers.ImageField(required=False, allow_null=True, validators=[validate_image_upload])
     imageAlt = serializers.CharField(source='image_alt', allow_blank=True, max_length=255, required=False)
     imageCredit = serializers.CharField(source='image_credit', allow_blank=True, max_length=255, required=False)
     sourceUrl = serializers.URLField(source='source_url', allow_blank=True, max_length=500, required=False)
@@ -79,14 +72,6 @@ class NewsSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'byline', 'slug', 'date', 'archiveYear', 'summary', 'body', 'status', 'image',
                   'imageAlt', 'imageCredit', 'sourceUrl']
         read_only_fields = ['byline']
-
-    def validate_image(self, file):
-        if file:
-            check_size(file)
-            if file.image.format not in ('JPEG', 'PNG', 'WEBP'):
-                raise serializers.ValidationError('Format gambar tidak didukung.')
-            file.name = 'image.' + file.image.format.lower()
-        return file
 
 
 class EventSerializer(serializers.ModelSerializer):
@@ -103,30 +88,20 @@ class EventSerializer(serializers.ModelSerializer):
 
 
 class LeaderSerializer(serializers.ModelSerializer):
-    photo = serializers.ImageField(required=False, allow_null=True)
+    photo = serializers.ImageField(required=False, allow_null=True, validators=[validate_image_upload])
 
     class Meta:
         model = Leader
         fields = ['id', 'name', 'role', 'section', 'note', 'featured', 'period', 'photo', 'position']
 
-    def validate_photo(self, value):
-        if value:
-            check_size(value)
-        return value
-
 
 class ProgramSerializer(serializers.ModelSerializer):
-    image = serializers.ImageField(required=False, allow_null=True)
+    image = serializers.ImageField(required=False, allow_null=True, validators=[validate_image_upload])
 
     class Meta:
         model = Program
         fields = ['id', 'slug', 'name', 'group', 'icon', 'summary', 'description', 'image',
                   'chair', 'secretary', 'members', 'activities', 'featured', 'position']
-
-    def validate_image(self, value):
-        if value:
-            check_size(value)
-        return value
 
 
 class LinkSerializer(serializers.ModelSerializer):
@@ -146,24 +121,13 @@ class DocumentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Document
         fields = ['id', 'title', 'description', 'file', 'url', 'filename']
-        extra_kwargs = {'file': {'write_only': True}, 'filename': {'read_only': True}}
+        extra_kwargs = {
+            'file': {'write_only': True, 'validators': [validate_document_upload]},
+            'filename': {'read_only': True},
+        }
 
     def validate(self, attrs):
         if file := attrs.get('file'):
-            check_size(file)
-            suffix = Path(file.name).suffix.lower()
-            data = file.read()
-            file.seek(0)
-            if suffix == '.txt':
-                try:
-                    data.decode('utf-8')
-                except UnicodeDecodeError:
-                    raise serializers.ValidationError('Gunakan TXT UTF-8.')
-                file.content_type = 'text/plain'
-            elif suffix == '.pdf' and data.startswith(b'%PDF-'):
-                file.content_type = 'application/pdf'
-            else:
-                raise serializers.ValidationError('Gunakan PDF atau TXT.')
             attrs['filename'] = file.name
         return attrs
 
@@ -186,28 +150,13 @@ class MessageSerializer(serializers.ModelSerializer):
 
 
 class ContentViewSet(viewsets.ModelViewSet):
-    file_field = None
-
     def get_permissions(self):
         return [AllowAny()] if self.request.method in SAFE_METHODS else [PortalStaff()]
-
-    def perform_update(self, serializer):
-        old = getattr(serializer.instance, self.file_field, None) if self.file_field else None
-        instance = serializer.save()
-        if old and old.name != getattr(instance, self.file_field).name:
-            transaction.on_commit(lambda: old.storage.delete(old.name))
-
-    def perform_destroy(self, instance):
-        old = getattr(instance, self.file_field) if self.file_field else None
-        instance.delete()
-        if old:
-            transaction.on_commit(lambda: old.storage.delete(old.name))
 
 
 class NewsViewSet(ContentViewSet):
     serializer_class = NewsSerializer
     queryset = News.objects.all()
-    file_field = 'image'
 
     def get_permissions(self):
         return [PortalStaff()]
@@ -246,16 +195,17 @@ class PublicEventViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Event.objects.all()
 
     def get_queryset(self):
+        events = super().get_queryset()
         now = timezone.localtime()
         upcoming = Q(date__gt=now.date()) | (
             Q(date=now.date()) & (Q(start_time__isnull=True) | Q(start_time__gte=now.time()))
         )
         match self.request.query_params.get('waktu'):
             case 'akan-datang':
-                return self.queryset.filter(upcoming).order_by('date', F('start_time').asc(nulls_last=True), 'pk')
+                return events.filter(upcoming).order_by('date', F('start_time').asc(nulls_last=True), 'pk')
             case 'selesai':
-                return self.queryset.exclude(upcoming).order_by('-date', F('start_time').desc(nulls_last=True), 'pk')
-        return self.queryset
+                return events.exclude(upcoming).order_by('-date', F('start_time').desc(nulls_last=True), 'pk')
+        return events
 
 
 class LeaderViewSet(viewsets.ReadOnlyModelViewSet):
@@ -267,7 +217,6 @@ class LeaderViewSet(viewsets.ReadOnlyModelViewSet):
 class ManageLeaderViewSet(ContentViewSet):
     serializer_class = LeaderSerializer
     queryset = Leader.objects.all()
-    file_field = 'photo'
 
     def get_permissions(self):
         return [PortalStaff()]
@@ -283,7 +232,6 @@ class ProgramViewSet(viewsets.ReadOnlyModelViewSet):
 class ManageProgramViewSet(ContentViewSet):
     serializer_class = ProgramSerializer
     queryset = Program.objects.all()
-    file_field = 'image'
 
     def get_permissions(self):
         return [PortalStaff()]
@@ -304,7 +252,6 @@ class LinkViewSet(viewsets.ReadOnlyModelViewSet):
 class DocumentViewSet(ContentViewSet):
     serializer_class = DocumentSerializer
     queryset = Document.objects.all()
-    file_field = 'file'
 
 
 class ContactViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):

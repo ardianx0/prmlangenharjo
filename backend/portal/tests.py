@@ -1,5 +1,7 @@
 from datetime import timedelta
 from io import BytesIO, StringIO
+from tempfile import TemporaryDirectory
+from urllib.parse import urljoin
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
@@ -7,13 +9,14 @@ from django.core.management import call_command
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient, APITestCase
 
 from .data.hero_media import UPGRADING_AKHWAT_FILENAME, UPGRADING_IKHWAN_FILENAME, UPGRADING_SLUG
-from .models import Document, Leader, News, Profile, Program
+from .models import Document, Enterprise, Leader, News, Profile, Program
 
 
 @override_settings(STORAGES={
@@ -56,9 +59,10 @@ class PortalTests(APITestCase):
         })
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data['byline'], 'Admin PRM Langenharjo')
-        self.assertTrue(response.data['image'].startswith('http://testserver/media/'))
         key = News.objects.get().image.name
         self.assertTrue(default_storage.exists(key))
+        expected_url = urljoin('http://testserver/', default_storage.url(key))
+        self.assertEqual(response.data['image'], expected_url)
         self.assertEqual(self.guest.get('/api/berita/').data['results'], [])
         self.assertEqual(self.client.get('/api/berita/test/').status_code, 404)
         with self.captureOnCommitCallbacks(execute=True):
@@ -91,6 +95,20 @@ class PortalTests(APITestCase):
         self.assertEqual(self.guest.get('/api/agenda/?waktu=akan-datang').data[0]['title'], 'Event')
         self.assertEqual(len(self.guest.get('/api/agenda/?waktu=selesai').data), 1)
 
+    def test_event_list_reflects_staff_changes_between_requests(self):
+        def titles():
+            return [event['title'] for event in self.guest.get('/api/agenda/').json()]
+
+        initial = titles()
+        path = '/api/kelola/agenda/'
+        event = self.client.post(path, {'title': 'Kajian baru', 'date': timezone.localdate()})
+        self.assertEqual(event.status_code, 201)
+        self.assertIn('Kajian baru', titles())
+        detail = f"{path}{event.data['id']}/"
+        self.assertEqual(self.client.patch(detail, {'title': 'Kajian revisi'}).status_code, 200)
+        self.assertIn('Kajian revisi', titles())
+        self.assertEqual(self.client.delete(detail).status_code, 204)
+        self.assertEqual(titles(), initial)
 
     def test_public_news_search_pagination_and_future_detail(self):
         today = timezone.localdate()
@@ -163,7 +181,52 @@ class PortalTests(APITestCase):
         linked = Program.objects.get(slug='tabligh')
         self.assertEqual(self.client.delete(f'{path}{linked.pk}/').status_code, 409)
 
+
 class ProfileTests(APITestCase):
+    def test_enterprises_share_an_address_and_start_without_photos(self):
+        units = self.client.get('/api/profil/').json()['enterprises']
+        self.assertEqual([unit['name'] for unit in units], ['TK/BA AISYIYAH GROGOL 9', 'MASJID MAIMUNAH'])
+        self.assertEqual(units[0]['address'], units[1]['address'])
+        self.assertIn('Tegalsari RT 04/RW 05', units[0]['address'])
+        self.assertEqual([unit['image'] for unit in units], [None, None])
+
+    def test_admin_enterprise_photo_survives_seed_and_can_be_cleared(self):
+        unit = Enterprise.objects.first()
+        path = reverse('admin:portal_enterprise_change', args=[unit.pk])
+        fields = {'name': unit.name, 'position': unit.position, 'address': 'Alamat baru', 'description': ''}
+        self.assertEqual(self.client.get(path).status_code, 302)
+        self.client.force_login(User.objects.create_superuser('pengurus', password='test-only'))
+        data = BytesIO()
+        Image.new('RGB', (4, 3)).save(data, format='PNG')
+        with TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=folder):
+            upload = SimpleUploadedFile('gedung.png', data.getvalue(), 'image/png')
+            response = self.client.post(path, {**fields, 'image': upload})
+            self.assertEqual(response.status_code, 302)
+            unit.refresh_from_db()
+            with unit.image.open('rb') as photo:
+                self.assertEqual(photo.read(), data.getvalue())
+            call_command('seed_data', stdout=StringIO())
+            units = self.client.get('/api/profil/').json()['enterprises']
+            self.assertEqual(units[0]['address'], 'Alamat baru')
+            self.assertEqual(units[0]['image'], urljoin('http://testserver/', unit.image.url))
+            self.assertIsNone(units[1]['image'])
+            response = self.client.post(path, {**fields, 'image-clear': 'on'})
+            self.assertEqual(response.status_code, 302)
+            call_command('seed_data', stdout=StringIO())
+            self.assertFalse(Enterprise.objects.exclude(image='').exists())
+
+    def test_seed_restores_only_the_six_local_gallery_and_news_images(self):
+        with TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=folder):
+            call_command('seed_data', stdout=StringIO())
+            profile = Profile.objects.get(pk=1)
+            images = [profile.hero, profile.hero_secondary]
+            images.extend(item.image for item in News.objects.all())
+            self.assertEqual(len({image.name for image in images}), 6)
+            self.assertFalse(Enterprise.objects.exclude(image='').exists())
+            for image in images:
+                with image.open('rb') as file:
+                    Image.open(file).verify()
+
     def test_hero_uses_published_upgrading_cover(self):
         article = News.objects.get(slug=UPGRADING_SLUG)
         article.image = f'portal/dokumentasi-langenharjo/{UPGRADING_IKHWAN_FILENAME}'
@@ -180,6 +243,9 @@ class ProfileTests(APITestCase):
         self.assertIsNone(self.client.get('/api/profil/').data['heroNews'])
 
     def test_public_endpoints_and_seed_command(self):
+        index = self.client.get('/api/')
+        self.assertEqual(index.status_code, 200)
+        self.assertEqual(index.json()['docs'], 'http://testserver/api/docs/')
         for path in ('profil', 'pengurus', 'layanan', 'layanan/tabligh', 'tautan', 'berita', 'agenda', 'docs', 'schema'):
             self.assertEqual(self.client.get(f'/api/{path}/').status_code, 200, path)
         self.assertEqual(self.client.get('/api/layanan/tidak-ada/').status_code, 404)
@@ -188,6 +254,7 @@ class ProfileTests(APITestCase):
         call_command('seed_data', stdout=StringIO())
         self.assertEqual(News.objects.count(), 4)
         articles = self.client.get('/api/berita/').data['results']
+        self.assertTrue(all(item['image'] for item in articles))
         self.assertTrue(all(not item['byline'] for item in articles))
         self.assertEqual(sum(item['archiveYear'] == 2024 for item in articles), 3)
         self.assertEqual({item['slug']: item['date'] for item in articles if item['archiveYear']}, {
@@ -212,8 +279,6 @@ class ProfileTests(APITestCase):
         self.assertEqual(events[0]['date'], profile['organization']['founded'])
 
     def test_database_changes_are_visible(self):
-        from .models import Enterprise, Leader, Profile, Program
-
         Profile.objects.update(mission='Misi baru\nMisi kedua', hours='Senin')
         Enterprise.objects.create(name='Unit uji')
         Leader.objects.all().delete()

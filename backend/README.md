@@ -1,12 +1,23 @@
 # Portal Django dan Neon
 
 Dari root proyek jalankan `npm ci`, `npm --prefix frontend ci`, dan
-`uv sync --project backend --locked`. Untuk instalasi baru, buat kunci Django
-sekali. Mode `x` menjaga agar berkas yang sudah ada tidak tertimpa.
+`uv sync --project backend --locked`. Saat `DJANGO_DEBUG=1` dan kunci belum diisi,
+Django membuat kunci sementara. Sesi admin bisa berakhir saat server dimulai ulang.
+Untuk mempertahankan sesi saat mengembangkan tanpa Docker, buat kunci sekali.
+Mode `x` menjaga agar berkas yang sudah ada tidak tertimpa.
 
 ```sh
 (umask 077 && backend/.venv/bin/python -c "import secrets; open('backend/.env','x').write('DJANGO_SECRET_KEY='+secrets.token_urlsafe(48)+'\\n')")
 ```
+
+Di PowerShell, gunakan perintah berikut dari root proyek untuk instalasi baru.
+
+```powershell
+uv run --project backend --locked python -c "import secrets; open('backend/.env','x').write('DJANGO_SECRET_KEY='+secrets.token_urlsafe(48)+'\n')"
+```
+
+Compose mengambil kunci dari volume `local_secrets`. Untuk deployment di Render,
+atur `DJANGO_SECRET_KEY` di environment platform. Simpan nilainya di luar Git.
 
 ## Konfigurasi Neon
 
@@ -77,6 +88,25 @@ Kolom `position` mengatur urutan. Tandai `featured` untuk menampilkan
 pengurus atau program di beranda. Pada prioritas, isi `enterprise_focus`
 untuk menampilkannya di halaman amal usaha dan pilih program terkait.
 
+Migrasi `0011_enterprise_and_initial_media` menambahkan TK/BA AISYIYAH GROGOL 9
+dan MASJID MAIMUNAH beserta alamat di Tegalsari RT 04/RW 05.
+Foto unit dikosongkan pada instalasi baru. Migrasi dan `seed_data` tidak
+mengunggah, mengganti, atau memulihkan foto AUM.
+
+Masuk ke `/admin/portal/enterprise/` dengan akun yang memiliki izin mengubah
+unit. Pilih unit, pilih berkas pada kolom **Foto**, lalu simpan. Untuk melepas
+foto, centang **Clear** dan simpan. Muat ulang halaman `/amal-usaha` untuk
+melihat hasilnya. Foto sumber dapat disimpan di `foto-aum-lokal/` pada
+direktori utama proyek. Git mengabaikan folder tersebut.
+API profil menyertakan `name`, `image`, dan `address` dalam setiap entri `enterprises`.
+
+Di Django Admin dan `/kelola`, batas setiap unggahan baru adalah 1 MB
+(1.000.000 byte). Gunakan JPG/JPEG, PNG, atau WebP untuk gambar dan PDF atau
+TXT UTF-8 untuk dokumen. Nama unduhan mengikuti nama berkas yang diunggah.
+Jika berkas diganti, dilepas, atau datanya dihapus, sistem menghapus berkas
+lama setelah transaksi berhasil dan tidak ada data lain yang memakainya.
+Mengedit teks saja tetap mempertahankan berkas lama.
+
 React membaca `GET /api/profil/` ketika halaman dimuat. Unduhan
 `/api/profil/unduh/` menghasilkan TXT dari profil dan prioritas terkini.
 Agenda peresmian merupakan arsip terpisah yang bisa diedit di panel pengurus.
@@ -92,7 +122,13 @@ uv run python manage.py seed_data
 uv run python manage.py seed_data --bucket-media
 ```
 
-Media awal di bucket `uploads` memakai awalan `portal/dokumentasi-langenharjo/`.
+Untuk SQLite dan Docker lokal, migrasi menyalin enam gambar dari
+`portal/seed_media/` ke `media/portal/seed/`. Jalankan `seed_data` untuk
+memulihkan salinan lokal yang hilang. Enam berkas ini disalin dari Neon
+melalui API publik proyek pada 27 Desember 2026.
+
+Saat memakai Neon, migrasi `0011` tidak mengakses bucket. Enam gambar lama di
+bucket `uploads` memakai awalan `portal/dokumentasi-langenharjo/`.
 Foto PKL memakai nama `pengajaran-tpa.jpg`, `donor-darah.jpg`, dan
 `edukasi-kdrt.jpg`. Galeri beranda memakai `logoprm.jpeg`,
 `prm-upgading-Ikhwan.jpeg`, dan `prm-upgading-Akhwat.jpeg`. Sampul berita

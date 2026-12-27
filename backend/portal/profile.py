@@ -9,9 +9,10 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from .api import LeaderSerializer, LinkSerializer, ProgramSerializer, check_size
+from .api import LeaderSerializer, LinkSerializer, ProgramSerializer
 from .data.hero_media import UPGRADING_SLUG
 from .models import Enterprise, Leader, News, Priority, Profile, Program, RelatedLink, Schedule
+from .uploads import validate_image_upload
 
 
 def lines(text):
@@ -26,6 +27,7 @@ class OrganizationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Profile
+        extra_kwargs = {'hero': {'validators': [validate_image_upload]}}
         fields = ['name', 'shortName', 'kind', 'parentOrganization', 'period', 'location', 'village',
                   'district', 'regency', 'address', 'hours', 'phone', 'email', 'tagline', 'introduction',
                   'founded', 'decree', 'about', 'history', 'vision', 'mission', 'hero', 'metrics']
@@ -36,10 +38,12 @@ class OrganizationSerializer(serializers.ModelSerializer):
     def get_mission(self, org) -> list[str]:
         return lines(org.mission)
 
-    def validate_hero(self, value):
-        if value:
-            check_size(value)
-        return value
+
+class EnterpriseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Enterprise
+        extra_kwargs = {'image': {'validators': [validate_image_upload]}}
+        fields = ['id', 'name', 'description', 'address', 'image']
 
 
 class HeroNewsSerializer(serializers.ModelSerializer):
@@ -62,7 +66,7 @@ class HeroNewsSerializer(serializers.ModelSerializer):
     'services': serializers.ListField(child=serializers.DictField()),
     'priorities': serializers.ListField(child=serializers.CharField()),
     'focus': serializers.ListField(child=serializers.DictField()),
-    'enterprises': serializers.ListField(child=serializers.DictField()),
+    'enterprises': EnterpriseSerializer(many=True),
     'links': LinkSerializer(many=True), 'recurring': serializers.ListField(child=serializers.DictField()),
     'download': serializers.DictField(),
 }))
@@ -88,7 +92,7 @@ def profile(request):
              'slug': item.program.slug if item.program else None}
             for item in priorities if item.enterprise_focus
         ],
-        'enterprises': list(Enterprise.objects.values('id', 'name', 'description')),
+        'enterprises': EnterpriseSerializer(Enterprise.objects.all(), many=True, context=context).data,
         'links': LinkSerializer(RelatedLink.objects.all(), many=True).data,
         'recurring': [
             {'id': item.pk, 'title': item.name, 'schedule': item.schedule, 'slug': item.program.slug}

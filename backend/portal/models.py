@@ -179,6 +179,8 @@ class Schedule(OrderedItem):
 
 class Enterprise(OrderedItem):
     description = models.TextField(blank=True)
+    address = models.TextField('alamat', blank=True)
+    image = models.ImageField('foto', upload_to=upload_path, blank=True)
 
 
 class RelatedLink(OrderedItem):

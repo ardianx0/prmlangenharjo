@@ -3,3 +3,6 @@ node_modules/
 
 .env
 .env.local
+
+# Foto sumber untuk unggahan manual melalui Django Admin
+/foto-aum-lokal/
