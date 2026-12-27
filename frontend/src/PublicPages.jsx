@@ -626,15 +626,13 @@ export function ProgramDetail() {
 
 export function Enterprises() {
   const { organization, focus, enterprises } = useProfile()
-  const mosqueAddress = enterprises.find((unit) => unit.name.toUpperCase() === 'MASJID MAIMUNAH')?.address
-  const mosqueMap = 'https://www.google.com/maps/search/?api=1&query=Masjid+Maimunah+Tegalsari+Langenharjo+Sukoharjo&query_place_id=ChIJhQyjtQY-ei4RFkPaoDekmEE'
 
   return (
     <>
       <PageHeading
         title="Amal Usaha"
         eyebrow="Pengabdian di tengah masyarakat"
-        description={`Sekolah dan masjid yang dikelola ${organization.shortName} di Tegalsari.`}
+        description={`Unit amal usaha yang dikelola ${organization.shortName}.`}
       />
       <section className="bg-paper py-8 sm:py-12" aria-label="Unit amal usaha">
         <div className="shell space-y-6">
@@ -651,20 +649,18 @@ export function Enterprises() {
                   )}
                   <div className="p-5 sm:p-6">
                     <h2 className="text-lg leading-snug text-navy sm:text-xl">{unit.name}</h2>
-                    {unit.address && (
+                    {(unit.address || unit.mapUrl) && (
                       <address className="mt-3 not-italic">
                         <a
-                          href={unit.address === mosqueAddress
-                            ? mosqueMap
-                            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(unit.address)}`}
+                          href={unit.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(unit.address)}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex min-h-11 items-start gap-2 rounded-sm text-sm leading-relaxed text-green underline decoration-green/40 underline-offset-4 hover:decoration-green"
                         >
                           <Icon name="location" className="mt-0.5 size-5" />
-                          <span className="text-pretty">{unit.address}</span>
+                          <span className="text-pretty">{unit.address || 'Lihat lokasi di peta'}</span>
                           <Icon name="external" className="mt-1 size-4" />
-                          <span className="sr-only">Buka di Google Maps (tab baru)</span>
+                          <span className="sr-only">Buka peta di tab baru</span>
                         </a>
                       </address>
                     )}
@@ -924,7 +920,8 @@ export function Agenda({ agenda }) {
 }
 
 export function Documents({ content }) {
-  const documents = content.data
+  const { download } = useProfile()
+  const documents = content.data ? [download, ...content.data] : null
   return (
     <>
       <PageHeading

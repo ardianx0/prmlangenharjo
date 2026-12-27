@@ -8,12 +8,12 @@ export default function HomeGallery({ organization, heroNews }) {
   const [hovered, setHovered] = useState(false)
   const slides = [
     { image: organization.hero, alt: `Logo ${organization.shortName}`, label: 'Logo' },
-    { image: heroNews?.image, alt: heroNews?.imageAlt || heroNews?.title, label: 'Ikhwan' },
     {
-      image: heroNews?.secondaryImage,
-      alt: 'Foto bersama peserta akhwat Upgrading PRA Langenharjo',
-      label: 'Akhwat',
+      image: organization.heroPrimary || (organization.useNewsCover !== false && heroNews?.image),
+      alt: organization.heroPrimary ? `Galeri ${organization.shortName} 1` : heroNews?.imageAlt || heroNews?.title,
+      label: 'Pertama',
     },
+    { image: organization.heroSecondary ?? heroNews?.secondaryImage, alt: `Galeri ${organization.shortName} 2`, label: 'Kedua' },
   ].filter(({ image }) => image)
   const count = slides.length
 
