@@ -19,6 +19,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.http import JsonResponse
 from django.urls import include, path
+from django.views.decorators.http import require_safe
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import SimpleRouter
 
@@ -45,9 +46,16 @@ def health(request):
     return JsonResponse({'status': 'ok'})
 
 
+@require_safe
+def api_index(request):
+    endpoints = ('profil', 'pengurus', 'layanan', 'berita', 'agenda', 'tautan', 'dokumen', 'docs', 'schema')
+    return JsonResponse({name: request.build_absolute_uri(f'{name}/') for name in endpoints})
+
+
 urlpatterns = [
     path('healthz/', health),
     path('admin/', admin.site.urls),
+    path('api/', api_index),
     path('api/profil/', profile.profile),
     path('api/profil/unduh/', profile.download, name='profile-download'),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

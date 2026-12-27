@@ -1,0 +1,25 @@
+# Python
+.venv/
+**/__pycache__/
+**/*.pyc
+
+# Node.js
+node_modules/
+.next/
+dist/
+
+# Git
+.git/
+
+# Environment variables
+.env
+.env.*
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# Editor
+.vscode/
+.idea/

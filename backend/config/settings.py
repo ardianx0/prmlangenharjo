@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import secrets
 import sys
 from pathlib import Path
 
@@ -28,12 +29,23 @@ load_dotenv(BASE_DIR / '.env', interpolate=False)
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-local_sqlite = os.getenv('DJANGO_LOCAL_SQLITE') == '1'
+# Docker Compose memakai PostgreSQL dan volume media lokal.
+docker_local = os.getenv('DJANGO_DOCKER_LOCAL') == '1'
+docker_secrets = os.getenv('DJANGO_DOCKER_SECRETS_DIR') if docker_local else None
+local_sqlite = not docker_local and os.getenv('DJANGO_LOCAL_SQLITE') == '1'
 database_url = '' if local_sqlite else os.getenv('DATABASE_URL', '')
-storage_endpoint = '' if local_sqlite else os.getenv('AWS_ENDPOINT_URL_S3', '')
-SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'local-development-only')
+storage_endpoint = '' if local_sqlite or docker_local else os.getenv('AWS_ENDPOINT_URL_S3', '')
+
 DEBUG = os.getenv('DJANGO_DEBUG', '0' if database_url else '1') == '1'
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', '')
+if docker_secrets:
+    SECRET_KEY = (Path(docker_secrets) / 'django-key').read_text().strip()
+elif DEBUG and not SECRET_KEY:
+    # Kunci sementara untuk pengembangan lokal dan collectstatic saat build.
+    SECRET_KEY = secrets.token_urlsafe(48)
+if not SECRET_KEY or (not DEBUG and SECRET_KEY == 'local-development-only'):
+    raise ImproperlyConfigured('Set DJANGO_SECRET_KEY in backend/.env')
+
 ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in os.getenv('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()]
 if os.getenv('RENDER') == 'true':
@@ -42,8 +54,6 @@ if os.getenv('RENDER') == 'true':
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-if not SECRET_KEY or (not DEBUG and SECRET_KEY == 'local-development-only'):
-    raise ImproperlyConfigured('Set DJANGO_SECRET_KEY in backend/.env')
 
 # Application definition
 
@@ -106,14 +116,18 @@ DATABASES = {
 
 
 if database_url:
-    if sys.argv[1:2] == ['migrate']:
+    if not docker_local and sys.argv[1:2] == ['migrate']:
         database_url = os.getenv('DATABASE_URL_UNPOOLED') or database_url
     DATABASES['default'] = dj_database_url.parse(database_url, disable_server_side_cursors=True)
-elif not DEBUG:
+    if docker_secrets:
+        DATABASES['default']['PASSWORD'] = (Path(docker_secrets) / 'postgres-password').read_text().strip()
+elif docker_local or not DEBUG:
     raise ImproperlyConfigured('Missing DATABASE_URL')
 
 MEDIA_ROOT = BASE_DIR / 'media'
 MEDIA_URL = '/media/'
+if docker_local:
+    MEDIA_URL = os.getenv('DJANGO_MEDIA_URL', '').strip() or '/media/'
 DJANGO_LINK_SEED_MEDIA = os.getenv('DJANGO_LINK_SEED_MEDIA') == '1' and bool(storage_endpoint)
 if storage_endpoint:
     STORAGES = {
@@ -132,7 +146,7 @@ if storage_endpoint:
         },
         'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
     }
-elif not DEBUG:
+elif not DEBUG and not docker_local:
     raise ImproperlyConfigured('Missing AWS_ENDPOINT_URL_S3')
 
 REST_FRAMEWORK = {

@@ -1,0 +1,82 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: prm
+      POSTGRES_USER: prm
+      POSTGRES_PASSWORD_FILE: /run/prm/postgres-password
+    # Buat rahasia sekali per instalasi lokal. Grup 10001 milik user app di image API.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        for file in "$$POSTGRES_PASSWORD_FILE" /run/prm/django-key; do
+          if [ ! -s "$$file" ]; then
+            openssl rand -hex 48 > "$$file"
+          fi
+          chown root:10001 "$$file"
+          chmod 0440 "$$file"
+        done
+        umask 022
+        exec docker-entrypoint.sh postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - local_secrets:/run/prm
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DJANGO_DOCKER_LOCAL: "1"
+      DJANGO_DOCKER_SECRETS_DIR: /run/prm
+      DJANGO_DEBUG: "0"
+      DJANGO_LOCAL_SQLITE: "0"
+      DATABASE_URL: postgresql://prm@db:5432/prm
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,api
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:8000,http://127.0.0.1:8000
+      DJANGO_CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      DJANGO_MEDIA_URL: http://localhost:3000/media/
+      PORT: "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - local_secrets:/run/prm:ro
+      - media:/app/media
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/healthz/', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:80"
+    volumes:
+      - media:/app/media:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pgdata:
+  local_secrets:
+  media:
