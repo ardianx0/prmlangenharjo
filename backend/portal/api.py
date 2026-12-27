@@ -240,7 +240,7 @@ class ManageProgramViewSet(ContentViewSet):
         try:
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:
-            return Response({'detail': 'Jadwal rutin masih terhubung. Kelola jadwal tersebut di Django Admin terlebih dahulu.'}, status=409)
+            return Response({'detail': 'Pindahkan atau hapus jadwal terkait di menu Jadwal rutin terlebih dahulu.'}, status=409)
 
 
 class LinkViewSet(viewsets.ReadOnlyModelViewSet):

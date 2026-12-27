@@ -95,7 +95,9 @@ class Profile(models.Model):
     kind = models.CharField(max_length=12, choices=Kind.choices, default=Kind.PRM)
     parent_organization = models.CharField(max_length=150, blank=True)
     hero = models.ImageField(upload_to=upload_path, blank=True)
-    hero_secondary = models.ImageField('foto kedua Upgrading di beranda', upload_to=upload_path, blank=True)
+    hero_primary = models.ImageField('foto pertama galeri', upload_to=upload_path, blank=True)
+    use_news_cover = models.BooleanField('gunakan sampul Upgrading jika foto pertama kosong', default=True)
+    hero_secondary = models.ImageField('foto kedua galeri', upload_to=upload_path, blank=True)
     metrics = models.JSONField(default=list, blank=True)
     village = models.CharField(max_length=100)
     district = models.CharField(max_length=100)
@@ -180,6 +182,7 @@ class Schedule(OrderedItem):
 class Enterprise(OrderedItem):
     description = models.TextField(blank=True)
     address = models.TextField('alamat', blank=True)
+    map_url = models.URLField('tautan peta', max_length=1000, blank=True)
     image = models.ImageField('foto', upload_to=upload_path, blank=True)
 
 

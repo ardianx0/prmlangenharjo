@@ -22,15 +22,19 @@ def lines(text):
 class OrganizationSerializer(serializers.ModelSerializer):
     shortName = serializers.CharField(source='short_name')
     parentOrganization = serializers.CharField(source='parent_organization', allow_blank=True)
+    heroPrimary = serializers.ImageField(source='hero_primary', required=False, allow_null=True, validators=[validate_image_upload])
+    heroSecondary = serializers.ImageField(source='hero_secondary', required=False, allow_null=True, validators=[validate_image_upload])
+    useNewsCover = serializers.BooleanField(source='use_news_cover', required=False)
     mission = serializers.SerializerMethodField()
     location = serializers.SerializerMethodField()
 
     class Meta:
         model = Profile
-        extra_kwargs = {'hero': {'validators': [validate_image_upload]}}
+        extra_kwargs = {'hero': {'validators': [validate_image_upload], 'allow_null': True}}
         fields = ['name', 'shortName', 'kind', 'parentOrganization', 'period', 'location', 'village',
                   'district', 'regency', 'address', 'hours', 'phone', 'email', 'tagline', 'introduction',
-                  'founded', 'decree', 'about', 'history', 'vision', 'mission', 'hero', 'metrics']
+                  'founded', 'decree', 'about', 'history', 'vision', 'mission', 'hero', 'metrics',
+                  'heroPrimary', 'heroSecondary', 'useNewsCover']
 
     def get_location(self, org) -> str:
         return f'{org.district}, {org.regency}'
@@ -40,10 +44,17 @@ class OrganizationSerializer(serializers.ModelSerializer):
 
 
 class EnterpriseSerializer(serializers.ModelSerializer):
+    mapUrl = serializers.URLField(source='map_url', max_length=1000, required=False, allow_blank=True)
+
     class Meta:
         model = Enterprise
-        extra_kwargs = {'image': {'validators': [validate_image_upload]}}
-        fields = ['id', 'name', 'description', 'address', 'image']
+        extra_kwargs = {'image': {'validators': [validate_image_upload], 'allow_null': True}}
+        fields = ['id', 'name', 'description', 'address', 'mapUrl', 'image', 'position']
+
+    def validate_mapUrl(self, value):
+        if value and not value.startswith(('https://', 'http://')):
+            raise serializers.ValidationError('Gunakan tautan peta HTTP atau HTTPS.')
+        return value
 
 
 class HeroNewsSerializer(serializers.ModelSerializer):

@@ -23,7 +23,7 @@ from django.views.decorators.http import require_safe
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import SimpleRouter
 
-from portal import api, profile
+from portal import api, dashboard, profile
 
 router = SimpleRouter()
 router.register('berita', api.PublicNewsViewSet, basename='public-news')
@@ -40,6 +40,10 @@ manage_router.register('agenda', api.EventViewSet)
 manage_router.register('pesan', api.MessageViewSet)
 manage_router.register('struktur', api.ManageLeaderViewSet, basename='manage-leader')
 manage_router.register('majelis-lembaga', api.ManageProgramViewSet, basename='manage-program')
+manage_router.register('amal-usaha', dashboard.ManageEnterpriseViewSet)
+manage_router.register('prioritas', dashboard.ManagePriorityViewSet)
+manage_router.register('jadwal-rutin', dashboard.ManageScheduleViewSet)
+manage_router.register('tautan', dashboard.ManageLinkViewSet, basename='manage-link')
 
 
 def health(request):
@@ -64,6 +68,7 @@ urlpatterns = [
     path('api/auth/logout/', api.logout),
     path('api/login/', api.login),
     path('api/logout/', api.logout),
+    path('api/kelola/profil/', dashboard.ManageProfileView.as_view(), name='manage-profile'),
     path('api/kelola/', include(manage_router.urls)),
     path('api/', include(router.urls)),
 ]
