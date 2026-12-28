@@ -204,12 +204,23 @@ STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+# Pesan kontak disimpan di database. SMTP hanya dipakai jika Django mengirim email.
+if DEBUG:
+    MAILERS = {'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'}}
+else:
+    DEFAULT_FROM_EMAIL = os.getenv('DJANGO_DEFAULT_FROM_EMAIL') or 'webmaster@localhost'
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': os.getenv('DJANGO_SMTP_HOST') or 'localhost',
+                'port': int(os.getenv('DJANGO_SMTP_PORT') or '2525'),
+                'username': os.getenv('DJANGO_SMTP_USERNAME'),
+                'password': os.getenv('DJANGO_SMTP_PASSWORD'),
+                'use_tls': True,
+                'timeout': 10,
+            },
+        },
+    }
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
 CORS_ALLOWED_ORIGINS = list(filter(None, os.getenv('DJANGO_CORS_ORIGINS', '').split(',')))
