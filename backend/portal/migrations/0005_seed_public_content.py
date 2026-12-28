@@ -16,6 +16,9 @@ def populate(apps, schema_editor):
     if profile:
         complete_profile(profile, rows('Leader'), rows('Program'), rows('RelatedLink'))
 
+    if not settings.SEED_NEWS_AND_MEDIA_ON_MIGRATE:
+        return
+
     for article in ARTICLES:
         values = article.copy()
         slug = values.pop('slug')

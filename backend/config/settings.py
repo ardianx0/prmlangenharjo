@@ -128,6 +128,8 @@ MEDIA_ROOT = BASE_DIR / 'media'
 MEDIA_URL = '/media/'
 if docker_local:
     MEDIA_URL = os.getenv('DJANGO_MEDIA_URL', '').strip() or '/media/'
+# Docker lokal menunggu perintah seed_data untuk memasang berita dan galeri.
+SEED_NEWS_AND_MEDIA_ON_MIGRATE = not docker_local
 DJANGO_LINK_SEED_MEDIA = os.getenv('DJANGO_LINK_SEED_MEDIA') == '1' and bool(storage_endpoint)
 if storage_endpoint:
     STORAGES = {

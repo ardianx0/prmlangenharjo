@@ -3,6 +3,7 @@ from io import BytesIO, StringIO
 from tempfile import TemporaryDirectory
 from urllib.parse import urljoin
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.management import call_command
@@ -183,6 +184,16 @@ class PortalTests(APITestCase):
 
 
 class ProfileTests(APITestCase):
+    def test_news_and_gallery_after_migrate(self):
+        profile = self.client.get('/api/profil/').json()
+        if not settings.SEED_NEWS_AND_MEDIA_ON_MIGRATE:
+            self.assertFalse(News.objects.exists())
+            self.assertIsNone(profile['heroNews'])
+            for field in ('hero', 'heroPrimary', 'heroSecondary'):
+                self.assertIsNone(profile['organization'][field])
+        else:
+            self.assertEqual(News.objects.count(), 4)
+
     def test_enterprises_share_an_address_and_start_without_photos(self):
         units = self.client.get('/api/profil/').json()['enterprises']
         self.assertEqual([unit['name'] for unit in units], ['TK/BA AISYIYAH GROGOL 9', 'MASJID MAIMUNAH'])
@@ -217,6 +228,8 @@ class ProfileTests(APITestCase):
 
     def test_seed_restores_only_the_six_local_gallery_and_news_images(self):
         with TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=folder):
+            call_command('seed_pcm', stdout=StringIO())
+            self.assertEqual(News.objects.count(), 4)
             call_command('seed_data', stdout=StringIO())
             profile = Profile.objects.get(pk=1)
             images = [profile.hero, profile.hero_secondary]
@@ -228,9 +241,10 @@ class ProfileTests(APITestCase):
                     Image.open(file).verify()
 
     def test_hero_uses_published_upgrading_cover(self):
-        article = News.objects.get(slug=UPGRADING_SLUG)
-        article.image = f'portal/dokumentasi-langenharjo/{UPGRADING_IKHWAN_FILENAME}'
-        article.save(update_fields=['image'])
+        article, _ = News.objects.update_or_create(slug=UPGRADING_SLUG, defaults={
+            'title': 'Upgrading', 'status': 'published', 'date': timezone.localdate(),
+            'image': f'portal/dokumentasi-langenharjo/{UPGRADING_IKHWAN_FILENAME}',
+        })
         Profile.objects.update(hero_secondary=f'portal/dokumentasi-langenharjo/{UPGRADING_AKHWAT_FILENAME}')
         profile = self.client.get('/api/profil/').data
         detail = self.client.get(f'/api/berita/{UPGRADING_SLUG}/').data
@@ -250,8 +264,9 @@ class ProfileTests(APITestCase):
             self.assertEqual(self.client.get(f'/api/{path}/').status_code, 200, path)
         self.assertEqual(self.client.get('/api/layanan/tidak-ada/').status_code, 404)
         News.objects.all().delete()
-        call_command('seed_data', stdout=StringIO())
-        call_command('seed_data', stdout=StringIO())
+        with TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=folder):
+            call_command('seed_data', stdout=StringIO())
+            call_command('seed_data', stdout=StringIO())
         self.assertEqual(News.objects.count(), 4)
         articles = self.client.get('/api/berita/').data['results']
         self.assertTrue(all(item['image'] for item in articles))
