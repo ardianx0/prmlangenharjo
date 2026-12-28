@@ -245,8 +245,10 @@ export function Dashboard({ data }) {
 
 export function AdminTable({ module, items, remove }) {
   const { organization } = useProfile()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [pending, setPending] = useState(null)
-  const [notice, setNotice] = useState('')
+  const [removeError, setRemoveError] = useState('')
   const [removing, setRemoving] = useState(false)
   const info = modules[module]
   async function confirmRemove() {
@@ -254,10 +256,12 @@ export function AdminTable({ module, items, remove }) {
     setRemoving(true)
     try {
       await remove(pending.id)
-      setNotice('Konten dihapus.')
+      if (window.location.pathname !== pathname) return
+      // Ganti pesan simpan di riwayat halaman agar tetap benar saat profil dimuat ulang.
+      navigate('.', { replace: true, state: { notice: 'Konten dihapus.' } })
       setPending(null)
     } catch (error) {
-      setNotice(error.fields?.detail || 'Konten belum bisa dihapus. Periksa koneksi server.')
+      setRemoveError(error.fields?.detail || 'Konten belum bisa dihapus. Periksa koneksi server.')
     } finally {
       setRemoving(false)
     }
@@ -274,14 +278,10 @@ export function AdminTable({ module, items, remove }) {
           {info.create}
         </Action>
       </div>
-      {!notice && !pending && <SaveNotice />}
-      {notice && (
-        <p className="mb-3 rounded-lg bg-tint p-3 text-xs font-semibold" role="status">
-          {notice}
-        </p>
-      )}
+      {!pending && <SaveNotice />}
       {pending && (
         <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4">
+          {removeError && <p className="mb-2 text-sm text-red-700">{removeError}</p>}
           <p className="text-sm font-semibold wrap-anywhere">Hapus “{pending.name || pending.title}”?</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Action onClick={confirmRemove} variant="outline" className="!border-red-200 !text-red-700" disabled={removing}>
@@ -349,7 +349,7 @@ export function AdminTable({ module, items, remove }) {
                       <button
                         type="button"
                         onClick={() => {
-                          setNotice('')
+                          setRemoveError('')
                           setPending(item)
                         }}
                         className="rounded px-2 py-2 font-semibold text-red-700 hover:bg-red-50"
