@@ -73,8 +73,10 @@ pengembangan. Tes memakai database uji dan penyimpanan dalam memori.
 
 Untuk memeriksa layanan sebenarnya, gunakan dua sesi browser. Kirim pesan
 uji tanpa data pribadi lewat `/kontak`. Buka `/kelola/pesan` sebagai staf,
-muat ulang dan tandai pesan sudah dibaca. Cek akses anonim ke `/api/pesan/`
-menghasilkan HTTP 401. Unggah TXT uji melalui `/kelola/dokumen/baru`, lalu
+muat ulang dan tandai pesan sudah dibaca. Pastikan `GET /api/kelola/pesan/`
+tanpa token menghasilkan HTTP 401. Formulir publik memakai `POST /api/pesan/`.
+Permintaan `GET /api/pesan/` menghasilkan HTTP 405 karena endpoint tersebut
+tidak menyediakan daftar pesan. Unggah TXT uji melalui `/kelola/dokumen/baru`, lalu
 unduh di `/unduhan` dari sesi lain dan bandingkan isinya. Hapus dokumen
 melalui panel dan periksa URL lama sudah tidak dapat diakses.
 
@@ -118,7 +120,9 @@ React membaca `GET /api/profil/` ketika halaman dimuat. Unduhan
 `/api/profil/unduh/` menghasilkan TXT dari profil dan prioritas terkini.
 Agenda peresmian merupakan arsip terpisah yang bisa diedit di panel pengurus.
 
-Migrasi `0005_seed_public_content` memasukkan empat artikel dari liputan Kabar
+Di Docker lokal, jalankan `seed_data` (alias `seed_pcm`) setelah migrasi untuk
+memasukkan empat artikel dan enam gambar. Di luar Docker lokal, migrasi
+`0005_seed_public_content` memasukkan empat artikel dari liputan Kabar
 Muhammadiyah dan laporan PKL Kemuhammadiyahan UMS. Tiga artikel PKL memakai
 tanggal arsip di Juli 2024. Tanggal kegiatan yang terkonfirmasi dicatat di
 isi artikel. Judul dan artikel yang telah diedit pengurus tetap dipertahankan
@@ -129,8 +133,9 @@ uv run python manage.py seed_data
 uv run python manage.py seed_data --bucket-media
 ```
 
-Untuk SQLite dan Docker lokal, migrasi menyalin enam gambar dari
-`portal/seed_media/` ke `media/portal/seed/`. Jalankan `seed_data` untuk
+Di SQLite, migrasi menyalin enam gambar dari `portal/seed_media/` ke
+`media/portal/seed/`. Di Docker lokal, penyalinan dilakukan saat menjalankan
+`seed_data`. Di kedua lingkungan, jalankan kembali `seed_data` untuk
 memulihkan salinan lokal yang hilang. Enam berkas ini disalin dari Neon
 melalui API publik proyek pada 27 Desember 2026.
 

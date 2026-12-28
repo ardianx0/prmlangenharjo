@@ -31,12 +31,14 @@ Objek proyek adalah **Pimpinan Ranting Muhammadiyah Desa Langenharjo** di Kecama
 | Tautan organisasi induk daerah | [PDM Sukoharjo](https://pdmsukoharjo.or.id/) | 16 Desember 2026 |
 | Logo Muhammadiyah | [Wikimedia Commons, CC BY-SA 4.0](https://commons.wikimedia.org/wiki/File:Muhammadiyah.svg) | Belum tercatat |
 
+Saat pengumpulan data, nomor telepon dan email resmi sekretariat, jam layanan, foto pengurus, gambar program, serta agenda mendatang belum tersedia. Bagian tersebut dibiarkan kosong atau diberi keterangan "belum tersedia". Pengurus dapat melengkapinya melalui [dashboard pengurus](https://prmlangenharjo.fyd.web.id/kelola) setelah mendapatkan informasi dan izin publikasi.
+
 Referensi visual dari proyek sebelumnya dicatat di [README frontend](frontend/README.md#sumber). Bukti izin dan akun demo staf dikumpulkan terpisah dari repo.
 
 | Anggota | Kontribusi yang tercatat di Git |
 |---|---|
 | Ardian Gymnastiar | Struktur awal, rute dan tampilan frontend, dashboard, perbaikan autentikasi, dan konfigurasi Vercel |
-| Irfan Yudhistira | Model data Django, integrasi API, integrasi Neon, dan deployment backend di Render |
+| Irfan Yudhistira | Model data Django, integrasi API dan Neon, Django Admin, konfigurasi Docker Compose dan Nginx, serta deployment backend di Render |
 
 ### Arsitektur dan URL produksi
 
@@ -56,6 +58,10 @@ flowchart LR
 | Dokumentasi | [Swagger UI](https://prmlangenharjo-backend.onrender.com/api/docs/) dan [OpenAPI](https://prmlangenharjo-backend.onrender.com/api/schema/) | Rute dokumentasi tersedia dari versi backend yang memasang `drf-spectacular`. |
 | Data dan media | PostgreSQL dan bucket privat `uploads` di Neon | Database menyimpan nama objek dan Django menerbitkan URL media bertanda tangan. |
 
+### Domain dan DNS
+
+Kami mendaftarkan domain `fyd.web.id` melalui **IDCloudHost**. Subdomain `prmlangenharjo.fyd.web.id` mengarah ke frontend di Vercel melalui record CNAME berikut.
+
 | Nama DNS | Jenis | Nilai teramati |
 |---|---|---|
 | `prmlangenharjo.fyd.web.id` | `CNAME` | `d83c44274ce31227.vercel-dns-017.com.` |
@@ -72,12 +78,14 @@ Compose dapat berjalan tanpa berkas `.env`. Saat pertama kali dijalankan, servic
 
 Setelah `web` berjalan, buka [beranda](http://localhost:3000/), [login pengurus](http://localhost:3000/masuk), [indeks API](http://localhost:8000/api/), [Swagger UI](http://localhost:8000/api/docs/) atau [Django Admin](http://localhost:8000/admin/). Jalankan `docker compose ps` di terminal kedua untuk melihat status ketiga service.
 
-Migrasi memasang profil, program, pengurus, agenda, berita, dan dua [unit amal usaha](http://localhost:3000/amal-usaha). Enam gambar galeri dan berita dari `backend/portal/seed_media/` disalin ke volume `media`. Untuk melengkapi data awal dan membuat akun lokal saat pertama kali mencoba dashboard, jalankan dari terminal kedua.
+Pada database Docker baru, migrasi memasang profil, program, pengurus, agenda, dan dua [unit amal usaha](http://localhost:3000/amal-usaha). Berita dan galeri masih kosong. Jalankan perintah berikut dari terminal kedua untuk memasukkan empat berita, menyalin enam gambar bawaan ke volume `media`, dan membuat akun lokal.
 
 ```sh
 docker compose exec api uv run python manage.py seed_data
 docker compose exec api uv run python manage.py createsuperuser
 ```
+
+Perintah `seed_pcm` adalah alias untuk `seed_data`. Cukup jalankan salah satunya, lalu muat ulang beranda. Menjalankan seed kembali tidak menggandakan berita.
 
 Gunakan akun yang baru dibuat di `/masuk`. Untuk mencoba unggahan, terbitkan berita dengan gambar JPG, PNG, atau WebP maksimal 1 MB. Akun dan unggahan baru disimpan di volume masing-masing instalasi.
 
