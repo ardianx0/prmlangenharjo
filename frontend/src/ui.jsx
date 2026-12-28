@@ -299,7 +299,7 @@ function Footer() {
           </div>
         </div>
         <div className="border-t border-white/30 py-5 text-[11px] text-white/90">
-          © {new Date().getFullYear()} {organization.shortName}
+          Website ini dibuat untuk tugas kuliah Pemrograman Web berbasis Framework dan bukanmmerupakan website resmi PRM Langenharjo.
         </div>
       </div>
     </footer>
