@@ -63,6 +63,8 @@ services:
       context: ./frontend
       args:
         VITE_API_URL: /api
+        # Tampilkan isi database saat ini, termasuk setelah volume direset.
+        VITE_PUBLIC_CACHE: "0"
     depends_on:
       api:
         condition: service_healthy

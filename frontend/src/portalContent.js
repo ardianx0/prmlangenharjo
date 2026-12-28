@@ -25,7 +25,7 @@ function writeCache(key, data) {
 }
 
 export function usePortalContent(path, { enabled = true, cache = false } = {}) {
-  const cacheKey = cache ? `prm-langenharjo:public:v1:${path}` : null
+  const cacheKey = cache && import.meta.env.VITE_PUBLIC_CACHE !== '0' ? `prm-langenharjo:public:v1:${path}` : null
   const [result, setResult] = useState(() => ({
     ...emptyResult,
     data: cacheKey ? readCache(cacheKey) : null,

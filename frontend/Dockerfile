@@ -10,6 +10,7 @@ COPY src/ ./src/
 
 # Vite memasukkan URL API ke bundel saat build.
 ARG VITE_API_URL=/api
+ARG VITE_PUBLIC_CACHE=1
 RUN npm run build
 
 FROM nginx:stable-alpine
